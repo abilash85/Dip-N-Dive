@@ -298,6 +298,7 @@ input[type='date'] {
 
 .btn-danger {
   color: var(--red);
+  border-color: var(--red);
   border-color: color-mix(in srgb, var(--red) 45%, transparent);
   background: transparent;
 }
@@ -676,6 +677,18 @@ input[type='date'] {
   border-radius: 16px;
 }
 
+.splash-error {
+  max-width: 360px;
+  text-align: center;
+  color: var(--text2);
+  padding: 0 20px;
+}
+
+.splash-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .auth {
   min-height: 100%;
   display: grid;
@@ -858,6 +871,7 @@ button.tile:active:not(:disabled) {
 }
 
 .tile.has {
+  border-color: var(--gold);
   border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
   box-shadow: inset 3px 0 0 var(--gold);
 }
@@ -1250,6 +1264,7 @@ button.tile:active:not(:disabled) {
 .modal {
   width: min(480px, 100%);
   min-width: 0;
+  max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
@@ -1836,14 +1851,15 @@ button.tile:active:not(:disabled) {
 
 .bar i {
   display: block;
-  background: color-mix(in srgb, var(--gold) 70%, var(--s1));
+  background: var(--gold);
+  opacity: 0.75;
   border-radius: 4px 4px 0 0;
   min-height: 1px;
 }
 
 .bar.on i,
 .bar:hover i {
-  background: var(--gold);
+  opacity: 1;
 }
 
 .bar span {
@@ -2208,11 +2224,13 @@ button.tile:active:not(:disabled) {
 
   .page {
     height: auto;
+    min-height: 100vh;
     min-height: 100dvh;
     padding-top: 54px;
   }
 
   .route-pos .page {
+    height: 100vh;
     height: 100dvh;
   }
 
@@ -2434,6 +2452,7 @@ button.tile:active:not(:disabled) {
   .modal,
   .modal-wide {
     width: 100%;
+    max-height: 94vh;
     max-height: 94dvh;
     border-radius: 16px 16px 0 0;
     border-bottom: 0;

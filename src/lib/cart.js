@@ -11,6 +11,13 @@ cart.subscribe((s) => {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => save('dnd.cart', s), 150);
 });
+// Flush immediately if the tab is closed or the phone locks mid-order.
+const flush = () => {
+  clearTimeout(saveTimer);
+  save('dnd.cart', cart.get());
+};
+window.addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
 
 const lineKey = (itemId, variant, addons) => `${itemId}|${variant || ''}|${[...addons].sort().join(',')}`;
 

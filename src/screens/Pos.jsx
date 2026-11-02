@@ -11,6 +11,8 @@ import { printBill, printKot, sendWhatsApp } from '../lib/print.js';
 import { money, billNo, num, time, PAY_MODES, ORDER_TYPES } from '../lib/format.js';
 import { Icon, Diet } from '../components/Icon.jsx';
 import { Modal, Segmented, Empty } from '../components/ui.jsx';
+// Bundled (not lazy-loaded) so the QR still works right after a new deploy.
+import qrcode from 'qrcode-generator';
 
 // ------------------------------------------------------------------ search
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -232,7 +234,9 @@ function CartPanel({ t, onCharge, onClose }) {
   const { categories, items } = useStore(app, (s) => ({ categories: s.categories, items: s.items }));
   const [showHeld, setShowHeld] = useState(false);
   const pendingCount = useStore(app, (s) => s.pending);
-  const token = useMemo(() => peekToken(), [c.lines.length === 0, pendingCount]);
+  const counterRev = useStore(app, (s) => s.counterRev);
+  const code = useStore(app, (s) => s.device.code);
+  const token = useMemo(() => peekToken(), [c.lines.length === 0, pendingCount, counterRev, code]);
   const addonsByCat = useMemo(() => new Map(categories.map((x) => [x.id, x.addons || []])), [categories]);
   const dietById = useMemo(() => new Map(items.map((x) => [x.id, x.diet])), [items]);
   const listRef = useRef();
@@ -464,7 +468,7 @@ function HeldOrders({ onClose }) {
               <div>
                 <strong>{h.label || `Order from ${time(h.at)}`}</strong>
                 <span class="muted">
-                  {tt.count} items · {ORDER_TYPES[h.type]} · {time(h.at)}
+                  {tt.count} item{tt.count === 1 ? '' : 's'} · {ORDER_TYPES[h.type]} · {time(h.at)}
                 </span>
               </div>
               <b>{money(tt.total)}</b>
@@ -504,14 +508,24 @@ function Checkout({ t, onClose }) {
   const [bill, setBill] = useState(null);
   const [phone, setPhone] = useState(c.phone || '');
   const [customer, setCustomer] = useState(c.customer || '');
+  const saving = useRef(false);
 
   const change = mode === 'C' && num(received) >= t.total ? num(received) - t.total : 0;
 
   const finish = (action) => {
-    if (!c.lines.length) return;
+    // A double tap must never create two bills.
+    if (saving.current || !cart.get().lines.length) return;
+    saving.current = true;
     save('dnd.lastPay', mode);
-    const order = { ...c, phone, customer };
-    const b = createBill(order, t, mode, { _received: mode === 'C' ? num(received) : 0 });
+    const order = { ...cart.get(), phone, customer };
+    let b;
+    try {
+      b = createBill(order, t, mode, { _received: mode === 'C' ? num(received) : 0 });
+    } catch (e) {
+      saving.current = false;
+      alert(e.message);
+      return;
+    }
     clearCart();
     setBill(b);
     if (action === 'print') printBill(b);
@@ -529,7 +543,7 @@ function Checkout({ t, onClose }) {
         }}
       >
         <div class="pay-total">
-          <span>{ORDER_TYPES[c.type]} · {t.count} items</span>
+          <span>{ORDER_TYPES[c.type]} · {t.count} item{t.count === 1 ? '' : 's'}</span>
           <strong>{money(t.total)}</strong>
         </div>
 
@@ -615,16 +629,10 @@ function UpiBox({ amount, settings }) {
     : '';
   useEffect(() => {
     if (!url) return;
-    let alive = true;
-    import('qrcode-generator').then(({ default: qrcode }) => {
-      const qr = qrcode(0, 'M');
-      qr.addData(url);
-      qr.make();
-      if (alive) setSvg(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
-    });
-    return () => {
-      alive = false;
-    };
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    setSvg(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
   }, [url]);
   if (!upi) {
     return <p class="note">Add the shop's UPI ID in Settings to show a scan-to-pay QR with the amount filled in.</p>;

@@ -49,6 +49,7 @@ export async function syncCounters() {
   c.seq = Math.max(c.seq, last?.[0]?.seq || 0);
   c.token = Math.max(c.token, todays?.[0]?.token || 0);
   save(counterKey(), c);
+  app.set({ counterRev: (app.get().counterRev || 0) + 1 });
 }
 
 /** Creates the bill locally (instant, works offline) and queues it for upload. */
@@ -76,7 +77,14 @@ export function createBill(cartState, t, payMode, extra = {}) {
     phone: (cartState.phone || '').replace(/\D/g, '') || null,
     voided: false,
   };
-  save(OUTBOX, [...load(OUTBOX, []), bill]);
+  const box = [...load(OUTBOX, []), bill];
+  if (!save(OUTBOX, box)) {
+    // Device storage is full: drop the reprint cache (never unsent bills) and retry.
+    save(RECENT, null);
+    if (!save(OUTBOX, box)) {
+      throw new Error('This device has no storage space left, so the bill could not be saved. Free up space or connect to the internet to upload waiting bills.');
+    }
+  }
   remember({ ...bill, ...extra });
   app.set({ pending: load(OUTBOX, []).length });
   setTimeout(syncNow, 50);
@@ -200,7 +208,12 @@ export async function dailyMaintenance() {
   }
 }
 
+let loopStarted = false;
 export function startSyncLoop() {
+  app.set({ pending: load(OUTBOX, []).length });
+  syncNow();
+  if (loopStarted) return;
+  loopStarted = true;
   window.addEventListener('online', () => setTimeout(syncNow, 500));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') syncNow();
@@ -208,8 +221,6 @@ export function startSyncLoop() {
   setInterval(() => {
     if (load(OUTBOX, []).length) syncNow();
   }, 30_000);
-  app.set({ pending: load(OUTBOX, []).length });
-  syncNow();
 }
 
 export const pendingCount = () => load(OUTBOX, []).length;

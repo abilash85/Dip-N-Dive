@@ -13,7 +13,7 @@ export function Modal({ title, onClose, children, footer, wide = false, class: c
     window.addEventListener('keydown', onKey);
     const prev = document.activeElement;
     const first = ref.current?.querySelector('[data-autofocus]') || ref.current;
-    first?.focus?.();
+    first?.focus?.({ preventScroll: true });
     return () => {
       window.removeEventListener('keydown', onKey);
       prev?.focus?.();

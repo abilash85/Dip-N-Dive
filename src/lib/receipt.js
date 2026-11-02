@@ -8,6 +8,7 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const itemCount = (b) => b.items.reduce((s, l) => s + num(l.q), 0);
+const items = (b) => { const n = itemCount(b); return `${n} item${n === 1 ? '' : 's'}`; };
 
 export function roundOff(b) {
   return round2(num(b.total) - (num(b.subtotal) - num(b.discount) + num(b.charges) + num(b.tax)));
@@ -43,7 +44,7 @@ export function receiptHtml(b, s) {
   <table class="rc-items"><thead><tr><th class="n">Item</th><th class="q">Qty</th><th class="a">Amt</th></tr></thead>
   <tbody>${rows}</tbody></table>
   <div class="rc-hr"></div>
-  ${line(`Subtotal (${itemCount(b)} items)`, plain(b.subtotal))}
+  ${line(`Subtotal (${items(b)})`, plain(b.subtotal))}
   ${num(b.discount) ? line('Discount', '-' + plain(b.discount)) : ''}
   ${num(b.charges) ? line(chargesLabel(b), plain(b.charges)) : ''}
   ${num(b.tax) ? line(`Tax${s.tax_rate ? ` (${num(s.tax_rate)}%)` : ''}`, plain(b.tax)) : ''}
@@ -65,7 +66,7 @@ export function kotHtml(b) {
   <div class="rc-c">KITCHEN ORDER</div>
   <div class="rc-token">TOKEN ${b.token ?? ''}</div>
   <div class="rc-row"><span><b>${esc(ORDER_TYPES[b.order_type] || '')}</b></span><span>${time(b.created_at)}</span></div>
-  <div class="rc-row"><span>Bill ${esc(billNo(b))}</span><span>${itemCount(b)} items</span></div>
+  <div class="rc-row"><span>Bill ${esc(billNo(b))}</span><span>${items(b)}</span></div>
   ${b.customer ? `<div class="rc-row"><span>${esc(b.customer)}</span><span></span></div>` : ''}
   <div class="rc-hr"></div>
   <table class="rc-items">${rows}</table>
@@ -148,7 +149,7 @@ export function escposBill(b, s, paper = '58') {
     if (l.a) for (const a of wrap(`+ ${l.a}`, nW - 1)) o += ' ' + a + '\n';
   }
   o += hr + '\n';
-  o += lr(`Subtotal (${itemCount(b)} items)`, plain(b.subtotal), W) + '\n';
+  o += lr(`Subtotal (${items(b)})`, plain(b.subtotal), W) + '\n';
   if (num(b.discount)) o += lr('Discount', '-' + plain(b.discount), W) + '\n';
   if (num(b.charges)) o += lr(chargesLabel(b), plain(b.charges), W) + '\n';
   if (num(b.tax)) o += lr('Tax', plain(b.tax), W) + '\n';
@@ -168,7 +169,7 @@ export function escposKot(b, paper = '58') {
   const W = paper === '80' ? 48 : 32;
   let o = INIT + CENTER + 'KITCHEN ORDER\n' + BOLD + BIG + `TOKEN ${b.token ?? ''}\n` + NORMAL + UNBOLD + LEFT;
   o += lr(ORDER_TYPES[b.order_type] || '', time(b.created_at), W) + '\n';
-  o += lr(`Bill ${billNo(b)}`, `${itemCount(b)} items`, W) + '\n';
+  o += lr(`Bill ${billNo(b)}`, `${items(b)}`, W) + '\n';
   if (b.customer) o += ascii(b.customer).slice(0, W) + '\n';
   o += '-'.repeat(W) + '\n' + BOLD;
   for (const l of b.items) {

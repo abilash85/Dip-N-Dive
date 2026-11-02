@@ -30,20 +30,37 @@ async function start() {
   dailyMaintenance();
 }
 
+// When the app comes back to the foreground, pick up menu changes made on
+// other devices (sold-out items, prices) without a manual reload.
+let lastRefresh = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !started) return;
+  if (Date.now() - lastRefresh < 2 * 60_000) return;
+  lastRefresh = Date.now();
+  refreshAll();
+});
+
 export function App() {
-  const { session, user, route, toast: t } = useStore(app);
-  const [checking, setChecking] = useState(false);
+  const { session, user, route, online, toast: t } = useStore(app);
+  const [bootError, setBootError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!session) {
       started = false;
       return;
     }
-    setChecking(!user);
-    loadUser()
-      .catch((e) => toast(errorText(e), 'error'))
-      .finally(() => setChecking(false));
-  }, [session?.refresh_token ? 1 : 0]);
+    setBootError('');
+    loadUser().catch((e) => {
+      const msg = errorText(e);
+      setBootError(
+        e.status === 404
+          ? 'The database is not set up yet. Run supabase/schema.sql in the Supabase SQL Editor, then try again.'
+          : msg,
+      );
+      toast(msg, 'error');
+    });
+  }, [session?.refresh_token ? 1 : 0, attempt, online && !user]);
 
   const staff = user && (user.role === 'admin' || user.role === 'cashier');
   useEffect(() => {
@@ -52,7 +69,28 @@ export function App() {
 
   if (!configured) return <NotConfigured />;
   if (!session) return <Login />;
-  if (!user) return <div class="splash"><img src="/logo.jpg" alt="" width="120" height="120" /><span>{checking ? 'Signing in…' : 'Connecting…'}</span></div>;
+  if (!user) {
+    return (
+      <div class="splash">
+        <img src="/logo.jpg" alt="" width="120" height="120" />
+        {bootError ? (
+          <>
+            <p class="splash-error">{bootError}</p>
+            <div class="splash-actions">
+              <button class="btn btn-primary" onClick={() => setAttempt(attempt + 1)}>
+                Try again
+              </button>
+              <button class="btn btn-ghost" onClick={signOut}>
+                Sign out
+              </button>
+            </div>
+          </>
+        ) : (
+          <span>{app.get().online ? 'Signing in…' : 'Waiting for internet to finish first sign-in…'}</span>
+        )}
+      </div>
+    );
+  }
   if (!staff) return <Pending email={user.email} onRetry={() => loadUser().catch(() => {})} />;
 
   const allowed = NAV.filter((n) => !n.admin || user.role === 'admin');
