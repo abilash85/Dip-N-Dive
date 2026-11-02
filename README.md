@@ -22,8 +22,8 @@ The whole app is about 31 KB of gzipped JavaScript. It talks to Supabase with pl
 ## 1. Set up Supabase (about 5 minutes)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. **SQL Editor → New query**: paste all of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
-3. **New query** again: paste [`supabase/seed_menu.sql`](supabase/seed_menu.sql) and click **Run**. This loads all 97 items from the printed menu cards.
+2. **SQL Editor → New query**: paste all of [`supabase/setup.sql`](supabase/setup.sql) and click **Run**. This creates the tables, security rules and reports, and loads all 97 menu items in one go.
+3. (Later, if needed) [`schema.sql`](supabase/schema.sql) re-applies only the structure without touching your menu; [`seed_menu.sql`](supabase/seed_menu.sql) resets the menu to the printed cards.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Allow new users to sign up". This way only people you create can sign in.
 5. **Authentication → Users → Add user → Create new user**: add the owner's email and a password. Tick "Auto confirm user".
 6. **Project Settings → API** (or the **Connect** button): copy the **Project URL** and the **anon / publishable key**.
