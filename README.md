@@ -40,7 +40,7 @@ The whole app is about 31 KB of gzipped JavaScript. It talks to Supabase with pl
 ## 2. Deploy on Vercel
 
 1. Push this repo to GitHub, then go to **Vercel → Add New → Project** and import it. Vercel detects Vite.
-2. Under **Environment Variables**, add:
+2. The Supabase URL and anon key are already in the committed [`.env`](.env), so no environment variables are needed. To point a deployment at a different project, add these under **Environment Variables**; they override `.env`:
 
    | Name | Value |
    |---|---|
@@ -49,10 +49,9 @@ The whole app is about 31 KB of gzipped JavaScript. It talks to Supabase with pl
 
 3. Click **Deploy**. If you change these values later, redeploy, because they are built into the app.
 
-To run it locally:
+To run it locally (uses the project in `.env`; put overrides in `.env.local`):
 
 ```bash
-cp .env.example .env.local   # fill in the two values
 npm install
 npm run dev
 ```
