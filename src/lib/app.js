@@ -52,10 +52,6 @@ window.addEventListener('online', () => app.set({ online: true }));
 window.addEventListener('offline', () => app.set({ online: false }));
 window.addEventListener('hashchange', () => app.set({ route: location.hash.slice(2) || 'pos' }));
 
-export const go = (route) => {
-  location.hash = `/${route}`;
-};
-
 export const isAdmin = () => app.get().user?.role === 'admin';
 
 let toastTimer;

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { flyToCart, glide, reduced, useIndicator, useTween } from '../lib/motion.js';
+import { useBackLayer } from '../lib/back.js';
 import { app } from '../lib/app.js';
 import { useStore } from '../lib/store.js';
 import { load, save } from '../lib/local.js';
@@ -54,6 +55,9 @@ export function Pos() {
   const c = useStore(cart);
   const settings = useStore(app, (s) => s.settings);
   const t = totals(c, settings);
+
+  // Phone back button closes the order sheet instead of the app.
+  useBackLayer(sheet && !sheetClosing, closeSheet);
 
   useEffect(() => {
     const onKey = (e) => {

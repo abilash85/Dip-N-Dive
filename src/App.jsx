@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { app, go, loadUser, refreshAll, toast } from './lib/app.js';
+import { app, loadUser, refreshAll, toast } from './lib/app.js';
+import { go, installBack, useBackLayer } from './lib/back.js';
 import { configured, signOut, errorText } from './lib/api.js';
 import { useStore } from './lib/store.js';
 import { startSyncLoop, syncCounters, dailyMaintenance, syncNow } from './lib/bills.js';
@@ -147,6 +148,8 @@ function SyncBadge({ compact }) {
 function Rail({ nav, current }) {
   const [open, setOpen] = useState(false);
   const user = useStore(app, (s) => s.user);
+  useEffect(installBack, []); // the rail only exists once signed in
+  useBackLayer(open, () => setOpen(false));
   const label = nav.find((n) => n.id === current)?.label;
   return (
     <>

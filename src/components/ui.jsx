@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './Icon.jsx';
 import { reduced, useIndicator } from '../lib/motion.js';
+import { useBackLayer } from '../lib/back.js';
 
 export function Modal({ title, onClose: onCloseNow, children, footer, wide = false, class: cls = '' }) {
   const ref = useRef();
@@ -18,6 +19,8 @@ export function Modal({ title, onClose: onCloseNow, children, footer, wide = fal
     : null;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // The phone's back button closes the dialog instead of the app.
+  useBackLayer(Boolean(onCloseNow), () => closeRef.current?.());
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape' && closeRef.current) {
