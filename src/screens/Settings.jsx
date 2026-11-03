@@ -2,7 +2,6 @@ import { useEffect, useState } from 'preact/hooks';
 import { app, isAdmin, setDevice, saveSettings, toast } from '../lib/app.js';
 import { useStore } from '../lib/store.js';
 import { rest, rpc, signOut, errorText } from '../lib/api.js';
-import { syncCounters, pendingCount } from '../lib/bills.js';
 import { save } from '../lib/local.js';
 import { testPrint } from '../lib/print.js';
 import { bytes, date } from '../lib/format.js';
@@ -42,39 +41,9 @@ function Section({ title, desc, children }) {
 
 function DeviceSettings() {
   const device = useStore(app, (s) => s.device);
-  const [code, setCode] = useState(device.code);
-
-  const applyCode = async () => {
-    const c = code.trim().toUpperCase();
-    if (!/^[A-Z0-9]{1,3}$/.test(c)) {
-      toast('Use 1–3 letters or digits, e.g. A or B2', 'error');
-      setCode(device.code);
-      return;
-    }
-    if (c === device.code) return;
-    if (pendingCount()) {
-      toast('Wait until all bills have uploaded before changing the code', 'error');
-      setCode(device.code);
-      return;
-    }
-    setDevice({ code: c });
-    setCode(c);
-    try {
-      await syncCounters();
-      toast(`Bills on this device will now be numbered ${c}-…`);
-    } catch {
-      toast(`Saved. Numbering continues once online.`);
-    }
-  };
 
   return (
-    <Section title="This device" desc="Printer and numbering for the counter you're holding.">
-      <Field
-        label="Counter code"
-        hint="Bill numbers start with this (A-1042). Give each phone, tablet or laptop its own code so numbers never clash."
-      >
-        <input class="w-sm" value={code} maxLength={3} onInput={(e) => setCode(e.currentTarget.value.toUpperCase())} onBlur={applyCode} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-      </Field>
+    <Section title="This device" desc="Printer and screen for the phone or laptop you're holding.">
       <Field label="Printer">
         <Segmented
           value={device.printer}

@@ -1,4 +1,4 @@
-import { app } from './app.js';
+import { app, setDevice, toast } from './app.js';
 import { load, save, uuid } from './local.js';
 import { rest, rpc, getSession, errorText } from './api.js';
 import { lineName, unitPrice } from './cart.js';
@@ -10,6 +10,17 @@ const RECENT_MAX = 150;
 
 const counterKey = () => `dnd.counter.${app.get().device.code}`;
 
+// A random id for this physical device (this browser's storage), so the server
+// can tell two devices apart even when they share a counter code.
+export function deviceUid() {
+  let id = load('dnd.uid');
+  if (!id) {
+    id = uuid();
+    save('dnd.uid', id);
+  }
+  return id;
+}
+
 function nextNumbers() {
   const today = dayKey();
   const c = load(counterKey(), { seq: 0, day: today, token: 0 });
@@ -20,6 +31,7 @@ function nextNumbers() {
   c.seq += 1;
   c.token += 1;
   save(counterKey(), c);
+  save('dnd.billed', true); // this device has made bills (see syncCounters)
   return { seq: c.seq, token: c.token };
 }
 
@@ -36,10 +48,30 @@ export function peekToken() {
 export async function syncCounters() {
   const code = encodeURIComponent(app.get().device.code);
   const from = dayStart(dayKey()).toISOString();
-  const [last, todays] = await Promise.all([
+  const uid = encodeURIComponent(deviceUid());
+  const [last, todays, others] = await Promise.all([
     rest(`bills?select=seq&device=eq.${code}&order=seq.desc&limit=1`),
     rest(`bills?select=token&device=eq.${code}&created_at=gte.${from}&order=token.desc&limit=1`),
+    // Has another device billed under this code today?
+    rest(`bills?select=created_at,device_uid&device=eq.${code}&created_at=gte.${from}&device_uid=not.is.null&device_uid=neq.${uid}&order=created_at.desc&limit=1`),
   ]);
+  const mine = app.get().device.code;
+  const billedHere = load('dnd.billed') || load(RECENT, []).some((b) => b.device === mine) || load(OUTBOX, []).length > 0;
+  // Each device numbers its bills with its own letter (A-12, B-7…), picked
+  // automatically. Move to a free letter when another device uses ours:
+  // - a device that has not billed yet moves straight away;
+  // - if two devices are billing at the same time, exactly one of them moves
+  //   (the one with the larger id), so they never both jump to the same letter.
+  const other = others?.[0];
+  const activeNow = other && Date.now() - new Date(other.created_at).getTime() < 60 * 60_000;
+  if (other && (!billedHere || (activeNow && deviceUid() > other.device_uid))) {
+    const free = await freeCode();
+    if (free && free !== mine) {
+      setDevice({ code: free });
+      toast(`This device now numbers its bills ${free}-1, ${free}-2… so they never repeat another device's numbers.`);
+      return syncCounters();
+    }
+  }
   const today = dayKey();
   const c = load(counterKey(), { seq: 0, day: today, token: 0 });
   if (c.day !== today) {
@@ -50,6 +82,17 @@ export async function syncCounters() {
   c.token = Math.max(c.token, todays?.[0]?.token || 0);
   save(counterKey(), c);
   app.set({ counterRev: (app.get().counterRev || 0) + 1 });
+}
+
+/** First counter code (A–Z) that no other device has used in the last week. */
+async function freeCode() {
+  const since = dayStart(addDays(dayKey(), -7)).toISOString();
+  const uid = encodeURIComponent(deviceUid());
+  for (const c of 'ABCDEFGHJKLMNPQRSTUVWXYZ') {
+    const used = await rest(`bills?select=id&device=eq.${c}&created_at=gte.${since}&or=(device_uid.is.null,device_uid.neq.${uid})&limit=1`);
+    if (!used?.length) return c;
+  }
+  return '';
 }
 
 /** Creates the bill locally (instant, works offline) and queues it for upload. */
@@ -73,6 +116,7 @@ export function createBill(cartState, t, payMode, extra = {}) {
     tax: t.tax,
     total: t.total,
     pay_mode: payMode,
+    device_uid: deviceUid(),
     customer: (cartState.customer || '').trim() || null,
     phone: (cartState.phone || '').replace(/\D/g, '') || null,
     voided: false,
@@ -109,8 +153,9 @@ function pruneRecent() {
 export const recentBills = () => load(RECENT, []);
 export const pendingIds = () => new Set(load(OUTBOX, []).map((b) => b.id));
 
-const toRow = ({ id, device, seq, token, created_at, order_type, items, subtotal, discount, charges, tax, total, pay_mode, customer, phone, voided }) => ({
+const toRow = ({ id, device, seq, token, created_at, order_type, items, subtotal, discount, charges, tax, total, pay_mode, customer, phone, voided, device_uid }) => ({
   id, device, seq, token, created_at, order_type, items, subtotal, discount, charges, tax, total, pay_mode, customer, phone, voided,
+  device_uid: device_uid || deviceUid(),
 });
 
 function dropFromOutbox(ids) {
@@ -118,12 +163,21 @@ function dropFromOutbox(ids) {
   save(OUTBOX, load(OUTBOX, []).filter((b) => !set.has(b.id)));
 }
 
-const post = (rows) =>
-  rest('bills?on_conflict=id', {
+// If another device already used a bill number, the server gives this bill the
+// next free one; the reply tells us which, so our copy matches the server.
+const post = async (rows) => {
+  const saved = await rest('bills?on_conflict=id&select=id,seq', {
     method: 'POST',
     body: rows,
-    prefer: 'resolution=ignore-duplicates,return=minimal',
+    prefer: 'resolution=ignore-duplicates,return=representation',
   });
+  const sent = new Map(rows.map((r) => [r.id, r.seq]));
+  const moved = (saved || []).filter((r) => sent.has(r.id) && sent.get(r.id) !== r.seq);
+  if (moved.length) {
+    const seqOf = new Map(moved.map((r) => [r.id, r.seq]));
+    save(RECENT, load(RECENT, []).map((b) => (seqOf.has(b.id) ? { ...b, seq: seqOf.get(b.id) } : b)));
+  }
+};
 
 let syncing = false;
 export async function syncNow() {
@@ -156,11 +210,13 @@ export async function syncNow() {
     syncing = false;
     app.set({ pending: load(OUTBOX, []).length, syncError: error });
   }
+  // Catch up with numbers other devices have used, so the next bill does not clash.
+  if (!error && box.length) syncCounters().catch(() => {});
 }
 
 function describeSyncError(e, bill) {
   if (e.code === '23505') {
-    return `Bill ${bill.device}-${bill.seq} clashes with another device using counter code "${bill.device}". Give each device its own code in Settings.`;
+    return `Bill ${bill.device}-${bill.seq} has the same number as a bill from another device. It will retry automatically.`;
   }
   return `Could not upload bill ${bill.device}-${bill.seq}: ${errorText(e)}`;
 }

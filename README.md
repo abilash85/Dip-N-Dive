@@ -62,7 +62,7 @@ npm run dev
 
 Open **Settings → This device** on each phone, tablet or laptop:
 
-- **Counter code**: give every device its own letter (A, B, C…). Bill numbers look like `A-1042`, so two devices never produce the same number.
+- **Bill numbers** look like `A-1042`. Each phone or laptop gets its own letter automatically (A, B, C…), so two devices never produce the same number. Nothing to set up.
 - **Printer**:
   - **Browser print**: for a laptop with a USB/Wi-Fi receipt printer. Set the printer's paper size to 58 or 80 mm and margins to none.
   - **RawBT (Android Bluetooth)**: install the free [RawBT](https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter) app, pair your Bluetooth thermal printer inside RawBT once, then pick this option. Bills print in one tap.

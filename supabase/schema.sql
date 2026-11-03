@@ -143,9 +143,29 @@ create table if not exists public.bills (
   phone      text,
   voided     boolean not null default false,
   created_by uuid default auth.uid(),
+  device_uid text,                                  -- random id of the physical device
   unique (device, seq)
 );
 create index if not exists bills_created_idx on public.bills (created_at desc);
+alter table public.bills add column if not exists device_uid text;
+
+-- If two devices share a counter code and both use the same bill number, the
+-- bill arriving second gets the next free number instead of being rejected,
+-- so a device's upload queue can never get stuck.
+create or replace function public.bills_free_seq() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(7303, hashtext(new.device));
+  if exists (select 1 from bills where device = new.device and seq = new.seq and id <> new.id) then
+    select coalesce(max(seq), 0) + 1 into new.seq from bills where device = new.device;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.bills_free_seq() from public, anon, authenticated;
+drop trigger if exists bills_free_seq on public.bills;
+create trigger bills_free_seq before insert on public.bills
+  for each row execute function public.bills_free_seq();
 
 -- ---------------------------------------------------------------------
 --  Daily roll-ups (what remains after old bills are pruned)
@@ -178,12 +198,12 @@ create table if not exists public.daily_items (
 );
 
 create or replace function public.arr_add(a numeric[], b numeric[]) returns numeric[]
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select array_agg(coalesce(a[i], 0) + coalesce(b[i], 0) order by i) from generate_series(1, 24) i;
 $$;
 
 create or replace function public.arr_add(a int[], b int[]) returns int[]
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select array_agg(coalesce(a[i], 0) + coalesce(b[i], 0) order by i) from generate_series(1, 24) i;
 $$;
 
@@ -379,19 +399,29 @@ create policy app_users_read on public.app_users for select to authenticated
 
 drop policy if exists categories_read on public.categories;
 create policy categories_read on public.categories for select to authenticated using ((select is_staff()));
+-- One policy per action, so each read is checked once.
 drop policy if exists categories_write on public.categories;
-create policy categories_write on public.categories for all to authenticated
+drop policy if exists categories_insert on public.categories;
+drop policy if exists categories_update on public.categories;
+drop policy if exists categories_delete on public.categories;
+create policy categories_insert on public.categories for insert to authenticated with check ((select is_admin()));
+create policy categories_update on public.categories for update to authenticated
   using ((select is_admin())) with check ((select is_admin()));
+create policy categories_delete on public.categories for delete to authenticated using ((select is_admin()));
 
 drop policy if exists items_read on public.items;
 create policy items_read on public.items for select to authenticated using ((select is_staff()));
 drop policy if exists items_write on public.items;
-create policy items_write on public.items for all to authenticated
-  using ((select is_admin())) with check ((select is_admin()));
--- Cashiers may mark an item sold out / back in stock.
 drop policy if exists items_stock on public.items;
-create policy items_stock on public.items for update to authenticated
+drop policy if exists items_insert on public.items;
+drop policy if exists items_update on public.items;
+drop policy if exists items_delete on public.items;
+create policy items_insert on public.items for insert to authenticated with check ((select is_admin()));
+-- Staff may update rows, but column grants (below) only allow "available"
+-- (sold out / back in stock); full edits go through save_item(), admin only.
+create policy items_update on public.items for update to authenticated
   using ((select is_staff())) with check ((select is_staff()));
+create policy items_delete on public.items for delete to authenticated using ((select is_admin()));
 
 drop policy if exists settings_read on public.settings;
 create policy settings_read on public.settings for select to authenticated using ((select is_staff()));
