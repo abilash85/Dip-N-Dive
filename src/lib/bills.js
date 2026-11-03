@@ -97,6 +97,15 @@ function remember(bill) {
   save(RECENT, list.slice(0, RECENT_MAX));
 }
 
+/** Drop this device's copies of bills that the server has already deleted. */
+function pruneRecent() {
+  const days = Math.max(7, Number(app.get().settings.keep_days) || 7);
+  const cutoff = Date.now() - (days + 1) * 86400000;
+  const list = load(RECENT, []);
+  const kept = list.filter((b) => new Date(b.created_at).getTime() >= cutoff);
+  if (kept.length !== list.length) save(RECENT, kept);
+}
+
 export const recentBills = () => load(RECENT, []);
 export const pendingIds = () => new Set(load(OUTBOX, []).map((b) => b.id));
 
@@ -200,6 +209,7 @@ export async function setVoided(bill, voided) {
 export async function dailyMaintenance() {
   const today = dayKey();
   if (load('dnd.maint') === today) return;
+  pruneRecent();
   try {
     await rpc('maintain');
     save('dnd.maint', today);

@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS = {
   tax_rate: 0,
   upi_id: '',
   country_code: '91',
-  keep_days: 90,
+  keep_days: 7,
 };
 
 export const DEFAULT_DEVICE = {

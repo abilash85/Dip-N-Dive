@@ -130,7 +130,7 @@ function ShopSettings() {
         parcel_charge: Number(f.parcel_charge) || 0,
         delivery_charge: Number(f.delivery_charge) || 0,
         tax_rate: Number(f.tax_rate) || 0,
-        keep_days: Math.max(14, parseInt(f.keep_days, 10) || 90),
+        keep_days: Math.max(7, parseInt(f.keep_days, 10) || 7),
         country_code: String(f.country_code || '91').replace(/\D/g, '') || '91',
       });
       toast('Shop settings saved');
@@ -169,7 +169,7 @@ function ShopSettings() {
           <Field label="WhatsApp country code">
             <input inputMode="numeric" value={f.country_code} onInput={setNum('country_code')} />
           </Field>
-          <Field label="Keep itemised bills for (days)" hint="Older bills are folded into daily totals to save space. Reports keep working.">
+          <Field label="Auto-delete bills after (days)" hint="Minimum 7. Older bills are deleted automatically every night; their daily totals are kept so Reports still work.">
             <input inputMode="numeric" value={f.keep_days} onInput={setNum('keep_days')} />
           </Field>
         </div>

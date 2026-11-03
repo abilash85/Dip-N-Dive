@@ -116,7 +116,7 @@ insert into public.settings (id, data) values (1, jsonb_build_object(
   'tax_rate',        0,
   'upi_id',          '',
   'country_code',    '91',
-  'keep_days',       90
+  'keep_days',       7
 )) on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------
@@ -191,7 +191,7 @@ language sql immutable as $$
 $$;
 
 -- ---------------------------------------------------------------------
---  maintain(): fold bills older than keep_days into the daily tables
+--  maintain(): fold bills older than keep_days (default 7) into the daily tables
 --  and delete them. The app calls this at most once a day.
 -- ---------------------------------------------------------------------
 create or replace function public.maintain_core() returns jsonb
@@ -201,8 +201,8 @@ declare
   cutoff    timestamptz;
   removed   int;
 begin
-  select greatest(coalesce((data ->> 'keep_days')::int, 90), 14) into keep_days from settings where id = 1;
-  keep_days := coalesce(keep_days, 90);
+  select greatest(coalesce((data ->> 'keep_days')::int, 7), 7) into keep_days from settings where id = 1;
+  keep_days := coalesce(keep_days, 7);
   cutoff := (((now() at time zone 'Asia/Kolkata')::date - keep_days)::timestamp) at time zone 'Asia/Kolkata';
 
   perform pg_advisory_xact_lock(7302);
@@ -479,9 +479,17 @@ grant execute on function public.whoami(), public.set_user_role(uuid, text), pub
   public.sales_report(date, date), public.storage_usage(), public.save_item(jsonb),
   public.is_staff(), public.is_admin() to authenticated;
 
--- Optional: run maintenance nightly even if nobody opens the app.
--- Enable pg_cron (Database → Extensions → pg_cron), then run:
---   select cron.schedule('dnd-maintain', '30 21 * * *', 'select public.maintain_core()');
+-- Nightly clean-up at 3:00 AM IST (21:30 UTC), even if nobody opens the app.
+-- Needs the pg_cron extension (Database → Extensions → pg_cron); skipped quietly if it is not available.
+do $cron$
+begin
+  create extension if not exists pg_cron;
+  perform cron.unschedule(jobid) from cron.job where jobname = 'dnd-maintain';
+  perform cron.schedule('dnd-maintain', '30 21 * * *', 'select public.maintain_core()');
+exception when others then
+  raise notice 'pg_cron not available; old bills will be cleaned up when the app opens each day';
+end;
+$cron$;
 revoke execute on function public.maintain_core() from public, anon, authenticated;
 
 
