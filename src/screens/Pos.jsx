@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { flyToCart, glide, reduced, useIndicator, useTween } from '../lib/motion.js';
 import { app } from '../lib/app.js';
 import { useStore } from '../lib/store.js';
 import { load, save } from '../lib/local.js';
@@ -39,6 +40,16 @@ function searchItems(items, query) {
 // ------------------------------------------------------------------ screen
 export function Pos() {
   const [sheet, setSheet] = useState(false); // phone: cart open
+  const [sheetClosing, setSheetClosing] = useState(false);
+  const closeSheet = () => {
+    if (!sheet || sheetClosing) return;
+    if (reduced()) return setSheet(false);
+    setSheetClosing(true);
+    setTimeout(() => {
+      setSheet(false);
+      setSheetClosing(false);
+    }, 240);
+  };
   const [checkout, setCheckout] = useState(false);
   const c = useStore(cart);
   const settings = useStore(app, (s) => s.settings);
@@ -57,23 +68,16 @@ export function Pos() {
   }, [checkout]);
 
   return (
-    <div class={`pos ${sheet ? 'sheet-open' : ''}`}>
+    <div class={`pos ${sheet ? 'sheet-open' : ''} ${sheetClosing ? 'sheet-closing' : ''}`}>
       <Catalog disabled={checkout} />
-      <CartPanel t={t} onCharge={() => setCheckout(true)} onClose={() => setSheet(false)} />
-      {c.lines.length > 0 && (
-        <button class="cartbar" onClick={() => setSheet(true)}>
-          <span class="cartbar-count">{t.count}</span>
-          <span class="cartbar-label">View order</span>
-          <strong class="cartbar-total">{money(t.total)}</strong>
-          <Icon name="right" />
-        </button>
-      )}
+      <CartPanel t={t} onCharge={() => setCheckout(true)} onClose={closeSheet} />
+      {c.lines.length > 0 && <CartBar t={t} onOpen={() => setSheet(true)} />}
       {checkout && (
         <Checkout
           t={t}
           onClose={(done) => {
             setCheckout(false);
-            if (done) setSheet(false);
+            if (done) closeSheet();
           }}
         />
       )}
@@ -81,24 +85,46 @@ export function Pos() {
   );
 }
 
+function CartBar({ t, onOpen }) {
+  const total = useTween(t.total);
+  return (
+    <button class="cartbar" onClick={onOpen}>
+      <span class="cartbar-count" key={t.count}>
+        {t.count}
+      </span>
+      <span class="cartbar-label">View order</span>
+      <strong class="cartbar-total">{money(Math.round(total))}</strong>
+      <Icon name="right" />
+    </button>
+  );
+}
+
 // ------------------------------------------------------------------ catalog
+// One continuous list of every category. Scrolling moves the highlighted
+// category along with you; tapping a category glides the list to it.
 function Catalog({ disabled }) {
   const { categories, items } = useStore(app, (s) => ({ categories: s.categories, items: s.items }));
   const lines = useStore(cart, (s) => s.lines);
-  const cats = useMemo(() => categories.filter((c) => c.active), [categories]);
-  const [cat, setCat] = useState(() => load('dnd.lastCat'));
   const [q, setQ] = useState('');
   const searchRef = useRef();
+  const wrapRef = useRef();
+  const navRef = useRef();
+  const searching = q.trim() !== '';
 
-  const activeCat = cats.some((c) => c.id === cat) ? cat : cats[0]?.id;
-  const sellable = useMemo(() => {
-    const ok = new Set(cats.map((c) => c.id));
-    return items.filter((i) => ok.has(i.category_id));
-  }, [items, cats]);
-  const shown = useMemo(
-    () => (q.trim() ? searchItems(sellable, q) : sellable.filter((i) => i.category_id === activeCat)),
-    [q, sellable, activeCat],
-  );
+  const groups = useMemo(() => {
+    const byCat = new Map();
+    for (const it of items) {
+      if (!byCat.has(it.category_id)) byCat.set(it.category_id, []);
+      byCat.get(it.category_id).push(it);
+    }
+    return categories.filter((c) => c.active && byCat.has(c.id)).map((c) => ({ cat: c, items: byCat.get(c.id) }));
+  }, [categories, items]);
+  const sellable = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  const shown = useMemo(() => (searching ? searchItems(sellable, q) : []), [searching, q, sellable]);
+
+  const [spy, setSpy] = useState(() => load('dnd.lastCat'));
+  const activeCat = groups.some((g) => g.cat.id === spy) ? spy : groups[0]?.cat.id;
+
   const counts = useMemo(() => {
     const m = new Map();
     for (const l of lines) {
@@ -108,11 +134,124 @@ function Catalog({ disabled }) {
     return m;
   }, [lines]);
 
-  const pickCat = (id) => {
-    setCat(id);
-    setQ('');
-    save('dnd.lastCat', id);
+  // While a tap-to-category glide runs, the scroll position must not fight the tap.
+  const lock = useRef(false);
+  const stopGlide = useRef(() => {});
+
+  const sectionTop = (id) => {
+    const sec = wrapRef.current?.querySelector(`[data-cat="${id}"]`);
+    return sec ? sec.offsetTop - 2 : null;
   };
+
+  const goTo = (id, instant = false) => {
+    const wrap = wrapRef.current;
+    const top = sectionTop(id);
+    if (!wrap || top == null) return;
+    stopGlide.current();
+    if (instant) {
+      wrap.scrollTop = top;
+      return;
+    }
+    lock.current = true;
+    stopGlide.current = glide(wrap, top, { done: () => (lock.current = false) });
+  };
+
+  const pickCat = (id) => {
+    setSpy(id);
+    save('dnd.lastCat', id);
+    if (searching) {
+      setQ('');
+      pendingJump.current = id; // jump once the full list is back
+    } else goTo(id);
+  };
+
+  // Work out which category is under the top third of the list.
+  const onScroll = () => {
+    if (lock.current || searching) return;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    let id = groups[0]?.cat.id;
+    if (wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 4) {
+      id = groups[groups.length - 1]?.cat.id;
+    } else {
+      const line = wrap.scrollTop + wrap.clientHeight / 3;
+      for (const sec of wrap.querySelectorAll('[data-cat]')) {
+        if (sec.offsetTop <= line) id = Number(sec.dataset.cat);
+        else break;
+      }
+    }
+    if (id != null && id !== spy) {
+      setSpy(id);
+      save('dnd.lastCat', id);
+    }
+  };
+  const ticking = useRef(false);
+  const onScrollThrottled = () => {
+    if (ticking.current) return;
+    ticking.current = true;
+    requestAnimationFrame(() => {
+      ticking.current = false;
+      onScroll();
+    });
+  };
+  // A finger or wheel on the list always wins over a running glide.
+  const takeOver = () => {
+    if (!lock.current) return;
+    stopGlide.current();
+    lock.current = false;
+  };
+
+  // Open on the category used last, and come back to it after a search.
+  const pendingJump = useRef(activeCat);
+  useLayoutEffect(() => {
+    if (searching || pendingJump.current == null || !groups.length) return;
+    const id = pendingJump.current;
+    pendingJump.current = null;
+    goTo(id, id === activeCat && !lock.current);
+  }, [searching, groups.length]);
+  useEffect(() => {
+    if (!searching) return;
+    pendingJump.current = activeCat;
+    wrapRef.current && (wrapRef.current.scrollTop = 0);
+  }, [searching]);
+
+  // Keep the highlighted category visible in the category bar.
+  useEffect(() => {
+    const nav = navRef.current;
+    const btn = nav?.querySelector('button.on');
+    if (!nav || !btn) return;
+    if (nav.scrollWidth > nav.clientWidth + 1) {
+      glide(nav, btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2, { axis: 'x', ms: 380 });
+    } else if (nav.scrollHeight > nav.clientHeight + 1) {
+      glide(nav, btn.offsetTop - (nav.clientHeight - btn.offsetHeight) / 2, { axis: 'y', ms: 380 });
+    }
+  }, [activeCat, searching]);
+
+  const indicator = useIndicator(navRef, 'button.on', [activeCat, searching, groups.length]);
+
+  // Tiles fade up as their category scrolls into view.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const secs = wrap.querySelectorAll('.sec:not(.in)');
+    if (reduced() || typeof IntersectionObserver !== 'function') {
+      secs.forEach((s) => s.classList.add('in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            e.target.classList.add('in');
+            io.unobserve(e.target);
+          }
+        }
+      },
+      { root: wrap, rootMargin: '0px 0px -8% 0px' },
+    );
+    secs.forEach((s) => io.observe(s));
+    return () => io.disconnect();
+  }, [groups, searching]);
 
   // Type anywhere to search (laptop keyboards).
   useEffect(() => {
@@ -137,7 +276,9 @@ function Catalog({ disabled }) {
     } else if (e.key === 'Enter') {
       const first = shown.find((i) => i.available);
       if (first) {
-        addItem(first, first.variants?.[0]);
+        const v = first.variants?.[0];
+        addItem(first, v);
+        flyToCart(wrapRef.current?.querySelector(`[data-item="${first.id}"]`), cart.get().last);
         setQ('');
       }
     }
@@ -166,32 +307,68 @@ function Catalog({ disabled }) {
           )}
         </div>
       </div>
-      <nav class="cats" aria-label="Categories">
-        {cats.map((c) => (
-          <button key={c.id} class={!q && c.id === activeCat ? 'on' : ''} onClick={() => pickCat(c.id)}>
+      <nav class={`cats ${searching ? 'searching' : ''}`} aria-label="Categories" ref={navRef}>
+        <i class="cats-ind" style={indicator} aria-hidden="true" />
+        {groups.map(({ cat: c }) => (
+          <button
+            key={c.id}
+            class={!searching && c.id === activeCat ? 'on' : ''}
+            aria-current={!searching && c.id === activeCat ? 'true' : undefined}
+            onClick={() => pickCat(c.id)}
+          >
             {c.name}
           </button>
         ))}
       </nav>
-      <div class="grid-wrap">
-        {q && <p class="grid-note">{shown.length ? `${shown.length} match${shown.length === 1 ? '' : 'es'} · Enter adds the first` : 'No items match'}</p>}
-        {!cats.length && <Empty title="No menu yet">Run the menu seed in Supabase, or add items under Menu.</Empty>}
-        <div class="grid">
-          {shown.map((it) => (
-            <Tile key={it.id} item={it} counts={counts} />
-          ))}
-        </div>
+      <div
+        class="grid-wrap"
+        ref={wrapRef}
+        onScroll={onScrollThrottled}
+        onWheel={takeOver}
+        onTouchStart={takeOver}
+        onPointerDown={takeOver}
+      >
+        {!groups.length && <Empty title="No menu yet">Run the menu seed in Supabase, or add items under Menu.</Empty>}
+        {searching ? (
+          <div class="search-results" key="search">
+            <p class="grid-note">{shown.length ? `${shown.length} match${shown.length === 1 ? '' : 'es'} · Enter adds the first` : 'No items match'}</p>
+            <div class="grid sec in">
+              {shown.map((it, i) => (
+                <Tile key={it.id} item={it} counts={counts} i={i} />
+              ))}
+            </div>
+          </div>
+        ) : (
+          groups.map(({ cat, items: list }) => (
+            <section class="sec" data-cat={cat.id} key={cat.id} aria-label={cat.name}>
+              <h3 class="sec-title">
+                <span>{cat.name}</span>
+                <small>{list.length}</small>
+              </h3>
+              <div class="grid">
+                {list.map((it, i) => (
+                  <Tile key={it.id} item={it} counts={counts} i={i} />
+                ))}
+              </div>
+            </section>
+          ))
+        )}
       </div>
     </section>
   );
 }
 
-function Tile({ item, counts }) {
+function Tile({ item, counts, i = 0 }) {
   const n = counts.get(item.id) || 0;
   const off = !item.available;
+  const style = { '--i': Math.min(i, 14) };
+  const add = (e, v) => {
+    addItem(item, v);
+    flyToCart(e.currentTarget, cart.get().last);
+  };
   if (item.variants?.length) {
     return (
-      <div class={`tile tile-var ${off ? 'off' : ''} ${n ? 'has' : ''}`}>
+      <div class={`tile tile-var ${off ? 'off' : ''} ${n ? 'has' : ''}`} style={style} data-item={item.id}>
         <div class="tile-name">
           <Diet d={item.diet} />
           <span>{item.name}</span>
@@ -201,10 +378,14 @@ function Tile({ item, counts }) {
           {item.variants.map((v) => {
             const vn = counts.get(`${item.id}|${v.n}`) || 0;
             return (
-              <button key={v.n} disabled={off} onClick={() => addItem(item, v)}>
+              <button key={v.n} disabled={off} onClick={(e) => add(e, v)}>
                 <span>{v.n}</span>
                 <b>{money(v.p)}</b>
-                {vn > 0 && <i class="badge">{vn}</i>}
+                {vn > 0 && (
+                  <i class="badge" key={vn}>
+                    {vn}
+                  </i>
+                )}
               </button>
             );
           })}
@@ -213,7 +394,7 @@ function Tile({ item, counts }) {
     );
   }
   return (
-    <button class={`tile ${off ? 'off' : ''} ${n ? 'has' : ''}`} disabled={off} onClick={() => addItem(item)}>
+    <button class={`tile ${off ? 'off' : ''} ${n ? 'has' : ''}`} style={style} data-item={item.id} disabled={off} onClick={(e) => add(e)}>
       <span class="tile-name">
         <Diet d={item.diet} />
         <span>{item.name}</span>
@@ -222,7 +403,11 @@ function Tile({ item, counts }) {
         <b>{money(item.price)}</b>
         {off && <em class="soldout">Sold out</em>}
       </span>
-      {n > 0 && <i class="badge">{n}</i>}
+      {n > 0 && (
+        <i class="badge" key={n}>
+          {n}
+        </i>
+      )}
     </button>
   );
 }
@@ -255,7 +440,7 @@ function CartPanel({ t, onCharge, onClose }) {
         </button>
         <div class="cart-token">
           <span>Token</span>
-          <strong>{token}</strong>
+          <strong key={token}>{token}</strong>
         </div>
         <div class="cart-actions">
           <button
@@ -328,7 +513,7 @@ function CartPanel({ t, onCharge, onClose }) {
         </dl>
         <button class="btn btn-primary btn-charge" disabled={!c.lines.length} onClick={onCharge}>
           <span>Charge</span>
-          <strong>{money(t.total)}</strong>
+          <Rolling value={t.total} />
         </button>
       </div>
       {showHeld && <HeldOrders onClose={() => setShowHeld(false)} />}
@@ -336,10 +521,22 @@ function CartPanel({ t, onCharge, onClose }) {
   );
 }
 
+function Rolling({ value }) {
+  const v = useTween(value);
+  return <strong>{money(Math.round(v))}</strong>;
+}
+
 function CartLine({ line, addons, diet, fresh }) {
   const unit = unitPrice(line);
+  const [leaving, setLeaving] = useState(false);
+  const qty = (q) => {
+    if (q > 0 || reduced()) return setQty(line.key, q);
+    // Let the row slide away before it is removed.
+    setLeaving(true);
+    setTimeout(() => setQty(line.key, 0), 220);
+  };
   return (
-    <div class={`line ${fresh ? 'fresh' : ''}`} data-key={line.key}>
+    <div class={`line ${fresh ? 'fresh' : ''} ${leaving ? 'leaving' : ''}`} data-key={line.key}>
       <div class="line-main">
         <div class="line-name">
           <Diet d={diet} />
@@ -361,7 +558,7 @@ function CartLine({ line, addons, diet, fresh }) {
         </div>
       </div>
       <div class="stepper">
-        <button onClick={() => setQty(line.key, line.q - 1)} aria-label={`One less ${line.name}`}>
+        <button onClick={() => qty(line.q - 1)} aria-label={`One less ${line.name}`}>
           <Icon name={line.q === 1 ? 'trash' : 'minus'} size={16} />
         </button>
         <input
@@ -371,15 +568,17 @@ function CartLine({ line, addons, diet, fresh }) {
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => {
             const v = parseInt(e.currentTarget.value, 10);
-            if (Number.isFinite(v) && v >= 0 && v < 1000) setQty(line.key, v);
+            if (Number.isFinite(v) && v >= 0 && v < 1000) qty(v);
             else e.currentTarget.value = line.q;
           }}
         />
-        <button onClick={() => setQty(line.key, line.q + 1)} aria-label={`One more ${line.name}`}>
+        <button onClick={() => qty(line.q + 1)} aria-label={`One more ${line.name}`}>
           <Icon name="plus" size={16} />
         </button>
       </div>
-      <div class="line-amt">{money(unit * line.q)}</div>
+      <div class="line-amt">
+        <span key={unit * line.q}>{money(unit * line.q)}</span>
+      </div>
     </div>
   );
 }
@@ -542,7 +741,7 @@ function Checkout({ t, onClose }) {
       >
         <div class="pay-total">
           <span>{ORDER_TYPES[c.type]} · {t.count} item{t.count === 1 ? '' : 's'}</span>
-          <strong>{money(t.total)}</strong>
+          <Rolling value={t.total} />
         </div>
 
         <Segmented

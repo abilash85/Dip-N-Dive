@@ -28,6 +28,11 @@
   --r: 8px;
   --cond: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --sans: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.3, 1.25, 0.5, 1);
   color-scheme: dark;
 }
 
@@ -2229,7 +2234,11 @@ button.tile:active:not(:disabled) {
 
   .rail.open {
     display: block;
-    animation: fade 0.12s;
+    animation: fade 0.2s ease-out;
+  }
+
+  .rail.open .rail-inner {
+    animation: rail-in 0.38s var(--ease-out);
   }
 
   .rail-inner {
@@ -2324,13 +2333,11 @@ button.tile:active:not(:disabled) {
     z-index: 40;
     inset: 0;
     border: 0;
-    animation: sheet 0.16s ease-out;
+    animation: sheet-up 0.44s var(--ease-out);
   }
 
-  @keyframes sheet {
-    from {
-      transform: translateY(24px);
-    }
+  .sheet-closing .cart {
+    animation: sheet-down 0.24s var(--ease-in) forwards;
   }
 
   .cart-close {
@@ -2408,7 +2415,11 @@ button.tile:active:not(:disabled) {
     max-height: 94dvh;
     border-radius: 16px 16px 0 0;
     border-bottom: 0;
-    animation: sheet 0.16s ease-out;
+    animation: sheet-up 0.44s var(--ease-out);
+  }
+
+  .overlay.closing .modal {
+    animation: sheet-down 0.19s var(--ease-in) forwards;
   }
 
   .modal-body {
@@ -2676,5 +2687,517 @@ button.tile:active:not(:disabled) {
   }
   .rc + .rc {
     break-before: page;
+  }
+}
+
+/* ==========================================================================
+   Motion
+   Only transform and opacity animate, so it stays at 60fps on cheap phones.
+   ========================================================================== */
+@keyframes sheet-up {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes rail-in {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+@keyframes bump {
+  40% {
+    transform: scale(1.22);
+  }
+}
+
+@keyframes bump-sm {
+  40% {
+    transform: scale(1.035);
+  }
+}
+
+@keyframes tick {
+  from {
+    transform: translate3d(0, -55%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.97);
+  }
+}
+
+@keyframes title-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+}
+
+@keyframes line-out {
+  to {
+    opacity: 0;
+    transform: translate3d(40px, 0, 0);
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.95);
+  }
+}
+
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+}
+
+@keyframes ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes shine {
+  0% {
+    transform: translate3d(0, 0, 0) skewX(-20deg);
+  }
+  28%,
+  100% {
+    transform: translate3d(560%, 0, 0) skewX(-20deg);
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86) rotate(-3deg);
+  }
+}
+
+/* pages */
+.page {
+  animation: page-in 0.32s ease-out;
+}
+
+.auth-brand img,
+.splash img {
+  animation: logo-in 0.9s var(--spring-soft) backwards;
+}
+
+.auth-form > * {
+  animation: tile-in 0.6s var(--ease-out) backwards;
+}
+
+.auth-form > :nth-child(2) { animation-delay: 0.05s; }
+.auth-form > :nth-child(3) { animation-delay: 0.1s; }
+.auth-form > :nth-child(4) { animation-delay: 0.15s; }
+.auth-form > :nth-child(5) { animation-delay: 0.2s; }
+.auth-form > :nth-child(n + 6) { animation-delay: 0.25s; }
+
+/* category bar: one indicator slides between categories */
+.cats {
+  position: relative;
+}
+
+.cats button {
+  z-index: 1;
+  transition: color 0.3s ease, background-color 0.2s ease;
+}
+
+.cats button.on {
+  background: transparent;
+}
+
+.cats button.on::before {
+  display: none;
+}
+
+.cats-ind {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--r);
+  background: var(--s3);
+  pointer-events: none;
+  will-change: transform;
+  transition:
+    transform 0.5s var(--spring-soft),
+    width 0.5s var(--spring-soft),
+    height 0.5s var(--spring-soft),
+    opacity 0.2s ease;
+}
+
+.cats-ind::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+}
+
+.cats.searching .cats-ind {
+  opacity: 0;
+}
+
+@media (max-width: 1180px) {
+  .cats button.on {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .cats-ind {
+    background: var(--text);
+    border-radius: var(--r);
+  }
+
+  .cats-ind::before {
+    display: none;
+  }
+}
+
+/* menu list: categories one after another */
+.grid-wrap {
+  position: relative;
+  overscroll-behavior: contain;
+}
+
+.sec + .sec {
+  margin-top: 26px;
+}
+
+.sec-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 12px;
+  font: 700 19px/1 var(--cond);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text);
+}
+
+.sec-title small {
+  font: 600 13px/1 var(--cond);
+  color: var(--gold-text);
+  background: var(--gold-soft);
+  border-radius: 10px;
+  padding: 3px 8px;
+  letter-spacing: 0.02em;
+}
+
+.sec-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line2), transparent);
+}
+
+.sec:not(.in) .tile,
+.sec:not(.in) .sec-title {
+  opacity: 0;
+}
+
+.sec.in .sec-title {
+  animation: title-in 0.5s var(--ease-out) backwards;
+}
+
+.sec.in .tile {
+  animation: tile-in 0.55s var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 24ms);
+}
+
+/* tiles: springy press, glow when in the order */
+.tile {
+  transition:
+    transform 0.45s var(--spring),
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    box-shadow 0.3s ease;
+}
+
+button.tile:active:not(:disabled) {
+  transform: scale(0.95);
+  transition-duration: 0.08s;
+}
+
+.tile.has {
+  box-shadow:
+    inset 3px 0 0 var(--gold),
+    0 6px 22px -10px var(--gold);
+}
+
+.tile-vars button {
+  transition:
+    transform 0.45s var(--spring),
+    border-color 0.2s ease;
+}
+
+.tile-vars button:active:not(:disabled) {
+  transform: scale(0.94);
+  transition-duration: 0.08s;
+}
+
+.badge {
+  animation: pop 0.5s var(--spring);
+}
+
+/* ripples */
+.btn-primary,
+.btn-wa {
+  position: relative;
+}
+
+.ripple-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 179, 36, 0.32) 0, rgba(245, 179, 36, 0.12) 35%, transparent 65%);
+  transform: scale(0);
+  animation: ripple 0.65s var(--ease-out) forwards;
+}
+
+.btn-primary .ripple,
+.btn-wa .ripple,
+.cartbar .ripple {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 0, rgba(255, 255, 255, 0.18) 35%, transparent 65%);
+}
+
+/* the "+1" that flies into the order */
+.fly {
+  position: fixed;
+  z-index: 95;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.fly-dot {
+  position: absolute;
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe39a, var(--gold) 58%, #d48600);
+  color: var(--gold-ink);
+  font: 700 15px/34px var(--cond);
+  text-align: center;
+  box-shadow:
+    0 8px 22px rgba(245, 179, 36, 0.5),
+    0 0 0 2px rgba(0, 0, 0, 0.3);
+  will-change: transform, opacity;
+}
+
+.bump {
+  animation: bump 0.5s var(--spring);
+}
+
+.btn-charge.bump {
+  animation-name: bump-sm;
+}
+
+/* order lines */
+.line {
+  animation: line-in 0.42s var(--ease-out) backwards;
+}
+
+.line.fresh {
+  animation:
+    line-in 0.42s var(--ease-out) backwards,
+    flash 0.9s ease-out;
+}
+
+.line.leaving {
+  animation: line-out 0.22s var(--ease-in) forwards;
+  pointer-events: none;
+}
+
+.line-amt span {
+  display: inline-block;
+  animation: tick 0.36s var(--ease-out);
+}
+
+.cart-token strong {
+  display: inline-block;
+  animation: pop 0.55s var(--spring);
+}
+
+.cart-empty {
+  animation: page-in 0.4s ease-out;
+}
+
+/* Charge button: a slow shine when there is something to charge */
+.btn-charge {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.4s var(--spring),
+    opacity 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.btn-charge:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 26%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  pointer-events: none;
+  animation: shine 5s ease-in-out 1.2s infinite;
+}
+
+.btn-charge:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* phone order bar */
+.cartbar {
+  animation: sheet-up 0.55s var(--spring-soft);
+  transition: transform 0.4s var(--spring);
+}
+
+.cartbar:active {
+  transform: scale(0.98);
+}
+
+.cartbar-count {
+  animation: pop 0.5s var(--spring);
+}
+
+/* segmented controls: sliding thumb */
+.seg {
+  position: relative;
+}
+
+.seg button {
+  position: relative;
+  z-index: 1;
+  transition: color 0.3s ease;
+}
+
+.seg button.on {
+  background: transparent;
+}
+
+.seg-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 6px;
+  background: var(--text);
+  pointer-events: none;
+  will-change: transform;
+  transition:
+    transform 0.45s var(--spring-soft),
+    width 0.45s var(--spring-soft);
+}
+
+/* modals */
+.overlay {
+  animation: fade 0.22s ease-out;
+}
+
+.modal {
+  animation: modal-in 0.42s var(--spring-soft);
+}
+
+.overlay.closing {
+  animation: fade-out 0.19s ease-in forwards;
+}
+
+.overlay.closing .modal {
+  animation: modal-out 0.19s var(--ease-in) forwards;
+}
+
+@media (max-width: 760px) {
+  .modal,
+  .modal-wide {
+    animation: sheet-up 0.44s var(--ease-out);
+  }
+
+  .overlay.closing .modal {
+    animation: sheet-down 0.19s var(--ease-in) forwards;
+  }
+}
+
+/* toggles and toasts get a little spring too */
+.toggle i {
+  transition: transform 0.35s var(--spring);
+}
+
+.toast {
+  animation: rise 0.4s var(--spring-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .btn-charge:not(:disabled)::after {
+    display: none;
   }
 }

@@ -1,13 +1,28 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './Icon.jsx';
+import { reduced, useIndicator } from '../lib/motion.js';
 
-export function Modal({ title, onClose, children, footer, wide = false, class: cls = '' }) {
+export function Modal({ title, onClose: onCloseNow, children, footer, wide = false, class: cls = '' }) {
   const ref = useRef();
+  const [closing, setClosing] = useState(false);
+  const latest = useRef(onCloseNow);
+  latest.current = onCloseNow;
+  // Play the exit animation, then really close.
+  const onClose = onCloseNow
+    ? () => {
+        if (closing) return;
+        if (reduced()) return latest.current();
+        setClosing(true);
+        setTimeout(() => latest.current?.(), 190);
+      }
+    : null;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape' && onClose) {
+      if (e.key === 'Escape' && closeRef.current) {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -20,7 +35,7 @@ export function Modal({ title, onClose, children, footer, wide = false, class: c
     };
   }, []);
   return (
-    <div class="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div class={`overlay ${closing ? 'closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div class={`modal ${wide ? 'modal-wide' : ''} ${cls}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         {title && (
           <header class="modal-head">
@@ -40,8 +55,11 @@ export function Modal({ title, onClose, children, footer, wide = false, class: c
 }
 
 export function Segmented({ value, options, onChange, class: cls = '', size = '' }) {
+  const ref = useRef();
+  const thumb = useIndicator(ref, 'button.on', [value, options.length]);
   return (
-    <div class={`seg ${size ? 'seg-' + size : ''} ${cls}`} role="radiogroup">
+    <div class={`seg ${size ? 'seg-' + size : ''} ${cls}`} role="radiogroup" ref={ref}>
+      <i class="seg-thumb" style={thumb} aria-hidden="true" />
       {options.map(([v, label]) => (
         <button
           type="button"

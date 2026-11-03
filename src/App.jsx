@@ -99,7 +99,7 @@ export function App() {
   return (
     <div class={`shell route-${current}`}>
       <Rail nav={allowed} current={current} />
-      <main class="page">
+      <main class="page" key={current}>
         {current === 'pos' && <Pos />}
         {current === 'bills' && <Bills />}
         {current === 'reports' && <Reports />}

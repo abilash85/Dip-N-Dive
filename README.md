@@ -3,6 +3,8 @@
 Billing counter app for **Dip'N'Dive, Hosur**. It runs in the browser on a laptop, tablet or a cheap Android phone, can be installed to the home screen, and keeps billing when the internet drops.
 
 - **Fast billing.** Tap items or type to search. Steamed/Fried and Quarter/Half/Full sizes are one tap each. Add-ons like cheese slice are chips on the order line.
+- **One scrolling menu.** All categories in one list: the category bar follows you as you scroll, and tapping a category glides straight to it.
+- **Smooth motion**: a "+1" flies into the order, totals roll, rows slide in and out, sliding tab indicators, springy sheets and dialogs. Built on transform/opacity only so it stays smooth on cheap phones, and switched off automatically when the phone's "reduce motion" setting is on.
 - **Token numbers** on every bill for the self-service counter.
 - **Print**: browser print for USB/Wi-Fi printers, or **RawBT** for Bluetooth thermal printers on Android. 58 mm and 80 mm paper.
 - **WhatsApp bill** through click-to-chat (`wa.me`). No API key, no cost.
