@@ -99,7 +99,7 @@ Supabase's free plan gives a 500 MB database. This app:
 
 - stores no images. The logo is part of the website, not the database.
 - stores each bill as one row of roughly 300–600 bytes: short keys, item names, no customer table.
-- runs `maintain()` once a day. Bills older than **7 days** (change this under Settings → Auto-delete bills after) are rolled into one `daily_sales` row and a few `daily_items` rows per day, then deleted. Reports for old dates keep working from those totals.
+- runs `maintain()` once a day. Bills older than **7 days** (change this under Settings → Auto-delete bills after) are rolled into one `daily_sales` row and a few `daily_items` rows per day, then deleted. Those totals are never deleted, so **Reports → This year / Last year / All time** show month-by-month sales, items sold and payment splits for as far back as you have data.
 
 Even at 400 bills a day, the database stays at a few tens of MB. **Settings → Storage** shows current usage and has a **Compact now** button.
 

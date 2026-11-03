@@ -5,6 +5,19 @@ import { money, num, dayKey, addDays, shortDay, date } from '../lib/format.js';
 import { Icon } from '../components/Icon.jsx';
 import { Segmented, Empty } from '../components/ui.jsx';
 
+// Earliest date "All time" asks for. Daily totals are kept forever, so this
+// simply means "from the very first sale".
+const BEGINNING = '2020-01-01';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthName = (ym, withYear) => {
+  const [y, m] = ym.split('-').map(Number);
+  return withYear ? `${MONTHS[m - 1]} ${y}` : MONTHS[m - 1];
+};
+const nextMonth = (ym) => {
+  const [y, m] = ym.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+};
+
 function presetRange(p) {
   const today = dayKey();
   const d = new Date();
@@ -17,6 +30,12 @@ function presetRange(p) {
       return [dayKey(new Date(d.getFullYear(), d.getMonth(), 1)), today];
     case 'lastmonth':
       return [dayKey(new Date(d.getFullYear(), d.getMonth() - 1, 1)), dayKey(new Date(d.getFullYear(), d.getMonth(), 0))];
+    case 'year':
+      return [dayKey(new Date(d.getFullYear(), 0, 1)), today];
+    case 'lastyear':
+      return [dayKey(new Date(d.getFullYear() - 1, 0, 1)), dayKey(new Date(d.getFullYear() - 1, 11, 31))];
+    case 'all':
+      return [BEGINNING, today];
     default:
       return [today, today];
   }
@@ -57,18 +76,48 @@ export function Reports() {
 
   const avg = num(t.bills) ? num(t.total) / num(t.bills) : 0;
   const multiDay = range[0] !== range[1];
+  // "All time" starts at the first day that actually has sales.
+  const firstDay = (data?.daily || []).reduce((m, d) => (!m || d.d < m ? d.d : m), '');
+  const from = preset === 'all' && firstDay ? firstDay : range[0];
+  const spanDays = Math.round((new Date(range[1]) - new Date(from)) / 86400000) + 1;
+  // Year / all-time views always get month-by-month records; long custom ranges too.
+  const byMonth = ['year', 'lastyear', 'all'].includes(preset) || spanDays > 62;
+  const byDay = multiDay && spanDays <= 92;
+
+  // Month-by-month records: the numbers that are kept forever.
+  const monthly = useMemo(() => {
+    if (!data || !byMonth) return [];
+    const map = new Map();
+    for (const d of data.daily || []) {
+      const k = d.d.slice(0, 7);
+      const m = map.get(k) || { bills: 0, total: 0, days: 0 };
+      m.bills += num(d.n);
+      m.total += num(d.t);
+      m.days += num(d.n) ? 1 : 0;
+      map.set(k, m);
+    }
+    const start = from.slice(0, 7);
+    const end = range[1].slice(0, 7);
+    const years = start.slice(0, 4) !== end.slice(0, 4);
+    const out = [];
+    for (let k = start; k <= end && out.length < 240; k = nextMonth(k)) {
+      const m = map.get(k) || { bills: 0, total: 0, days: 0 };
+      out.push({ key: k, label: monthName(k, years), name: monthName(k, true), value: m.total, bills: m.bills, days: m.days, sub: `${m.bills} bills` });
+    }
+    return out;
+  }, [data, byMonth, from]);
 
   // Fill gaps so quiet days show as empty bars instead of disappearing.
   const daily = useMemo(() => {
-    if (!data || !multiDay) return [];
+    if (!data || !byDay) return [];
     const map = new Map((data.daily || []).map((d) => [d.d, d]));
     const out = [];
-    for (let k = range[0]; k <= range[1] && out.length < 400; k = addDays(k, 1)) {
+    for (let k = from; k <= range[1] && out.length < 400; k = addDays(k, 1)) {
       const d = map.get(k);
       out.push({ key: k, label: shortDay(k), value: num(d?.t), sub: `${d?.n || 0} bills` });
     }
     return out;
-  }, [data]);
+  }, [data, byDay, from]);
 
   const hours = useMemo(() => {
     const hs = data?.hours || [];
@@ -88,12 +137,18 @@ export function Reports() {
     const rows = [['Item', 'Qty', 'Amount']];
     for (const i of data.items) rows.push([i.n, num(i.q), num(i.a)]);
     rows.push([]);
+    if (monthly.length) {
+      rows.push([]);
+      rows.push(['Month', 'Bills', 'Sales', 'Average bill', 'Days open']);
+      for (const m of monthly) rows.push([m.name, m.bills, m.value, m.bills ? Math.round(m.value / m.bills) : 0, m.days]);
+    }
+    rows.push([]);
     rows.push(['Date', 'Bills', 'Sales']);
-    for (const d of data.daily) rows.push([d.d, d.n, num(d.t)]);
+    for (const d of [...data.daily].sort((a, b) => (a.d < b.d ? -1 : 1))) rows.push([d.d, d.n, num(d.t)]);
     const csv = rows.map((r) => r.map((c) => (/[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `dipndive-sales-${range[0]}_to_${range[1]}.csv`;
+    a.download = `dipndive-sales-${from}_to_${range[1]}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -104,7 +159,7 @@ export function Reports() {
         <div>
           <h1>Reports</h1>
           <p class="muted">
-            {range[0] === range[1] ? date(range[0], true) : `${date(range[0])} – ${date(range[1])}`}
+            {preset === 'all' ? (firstDay ? `All time · since ${date(firstDay)}` : 'All time') : range[0] === range[1] ? date(range[0], true) : `${date(range[0])} – ${date(range[1])}`}
             {loading ? ' · loading…' : ''}
           </p>
         </div>
@@ -124,6 +179,9 @@ export function Reports() {
             ['7d', '7 days'],
             ['month', 'This month'],
             ['lastmonth', 'Last month'],
+            ['year', 'This year'],
+            ['lastyear', 'Last year'],
+            ['all', 'All time'],
             ['custom', 'Custom'],
           ]}
         />
@@ -159,6 +217,35 @@ export function Reports() {
         <Empty title="No sales in this period" />
       ) : (
         <div class="report-grid">
+          {monthly.length > 0 && (
+            <section class="card card-full">
+              <h2>Sales by month</h2>
+              {monthly.length > 1 && <Bars data={monthly} />}
+              <table class="table month-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th class="num">Bills</th>
+                    <th class="num">Sales</th>
+                    <th class="num hide-xs">Avg bill</th>
+                    <th class="num hide-xs">Days open</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...monthly].reverse().map((m) => (
+                    <tr key={m.key} class={m.bills ? '' : 'muted'}>
+                      <td>{m.name}</td>
+                      <td class="num">{m.bills}</td>
+                      <td class="num">{money(m.value)}</td>
+                      <td class="num hide-xs">{m.bills ? money(Math.round(m.value / m.bills)) : '—'}</td>
+                      <td class="num hide-xs">{m.days}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
           <section class="card">
             <h2>Payments</h2>
             <Split

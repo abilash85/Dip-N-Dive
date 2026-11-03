@@ -169,7 +169,7 @@ function ShopSettings() {
           <Field label="WhatsApp country code">
             <input inputMode="numeric" value={f.country_code} onInput={setNum('country_code')} />
           </Field>
-          <Field label="Auto-delete bills after (days)" hint="Minimum 7. Older bills are deleted automatically every night; their daily totals are kept so Reports still work.">
+          <Field label="Auto-delete bills after (days)" hint="Minimum 7. Only the individual bills are deleted. Sales numbers (daily, monthly, yearly, items sold, payments) are kept forever in Reports.">
             <input inputMode="numeric" value={f.keep_days} onInput={setNum('keep_days')} />
           </Field>
         </div>

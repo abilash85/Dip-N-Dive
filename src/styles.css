@@ -1721,6 +1721,18 @@ button.tile:active:not(:disabled) {
   grid-row: span 3;
 }
 
+.card-full {
+  grid-column: 1 / -1;
+}
+
+.month-table {
+  margin-top: 12px;
+}
+
+.month-table tr.muted td {
+  color: var(--muted);
+}
+
 .card-head {
   display: flex;
   justify-content: space-between;
