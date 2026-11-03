@@ -42,7 +42,6 @@ export function addItem(item, variant) {
         base: variant ? num(variant.p) : num(item.price),
         addons: [], // [{ n, p }]
         q: 1,
-        pe: num(item.parcel_extra),
       },
     ],
   });
@@ -84,8 +83,8 @@ export function totals(state, settings) {
   const count = lines.reduce((s, l) => s + l.q, 0);
   let charges = 0;
   if (lines.length && type !== 'D') {
+    // One parcel charge per order, however many items are in it.
     charges += num(settings.parcel_charge);
-    charges += lines.reduce((s, l) => s + l.q * num(l.pe), 0);
     if (type === 'H') charges += num(settings.delivery_charge);
   }
   let disc = 0;

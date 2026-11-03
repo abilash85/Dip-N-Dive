@@ -58,22 +58,6 @@ export function receiptHtml(b, s) {
 </section>`;
 }
 
-export function kotHtml(b) {
-  const rows = b.items
-    .map((l) => `<tr><td class="q">${num(l.q)} x</td><td class="n">${esc(l.n)}${l.a ? `<small>+ ${esc(l.a)}</small>` : ''}</td></tr>`)
-    .join('');
-  return `<section class="rc kot">
-  <div class="rc-c">KITCHEN ORDER</div>
-  <div class="rc-token">TOKEN ${b.token ?? ''}</div>
-  <div class="rc-row"><span><b>${esc(ORDER_TYPES[b.order_type] || '')}</b></span><span>${time(b.created_at)}</span></div>
-  <div class="rc-row"><span>Bill ${esc(billNo(b))}</span><span>${items(b)}</span></div>
-  ${b.customer ? `<div class="rc-row"><span>${esc(b.customer)}</span><span></span></div>` : ''}
-  <div class="rc-hr"></div>
-  <table class="rc-items">${rows}</table>
-  <div class="rc-hr"></div>
-</section>`;
-}
-
 // ---------------------------------------------------------------- Plain text helpers
 const ascii = (s) =>
   String(s ?? '')
@@ -163,22 +147,6 @@ export function escposBill(b, s, paper = '58') {
   if (s.footer) o += '\n' + wrap(s.footer, W).join('\n') + '\n';
   if (s.instagram) o += ascii(`Instagram ${s.instagram}`).slice(0, W) + '\n';
   return o + LEFT + FEED_CUT;
-}
-
-export function escposKot(b, paper = '58') {
-  const W = paper === '80' ? 48 : 32;
-  let o = INIT + CENTER + 'KITCHEN ORDER\n' + BOLD + BIG + `TOKEN ${b.token ?? ''}\n` + NORMAL + UNBOLD + LEFT;
-  o += lr(ORDER_TYPES[b.order_type] || '', time(b.created_at), W) + '\n';
-  o += lr(`Bill ${billNo(b)}`, `${items(b)}`, W) + '\n';
-  if (b.customer) o += ascii(b.customer).slice(0, W) + '\n';
-  o += '-'.repeat(W) + '\n' + BOLD;
-  for (const l of b.items) {
-    const lines = wrap(l.n, W - 5);
-    o += (String(num(l.q)) + ' x').padEnd(5) + lines[0] + '\n';
-    for (const extra of lines.slice(1)) o += '     ' + extra + '\n';
-    if (l.a) o += '     + ' + ascii(l.a).slice(0, W - 7) + '\n';
-  }
-  return o + UNBOLD + '-'.repeat(W) + '\n' + FEED_CUT;
 }
 
 // ---------------------------------------------------------------- WhatsApp text

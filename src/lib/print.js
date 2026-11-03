@@ -1,5 +1,5 @@
 import { app, toast } from './app.js';
-import { receiptHtml, kotHtml, escposBill, escposKot, whatsappUrl } from './receipt.js';
+import { receiptHtml, escposBill, whatsappUrl } from './receipt.js';
 
 function browserPrint(html, paper) {
   const root = document.getElementById('print-root');
@@ -28,20 +28,10 @@ function rawbt(data) {
   window.location.href = `intent:base64,${b64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
 }
 
-export function printBill(bill, { kot } = {}) {
+export function printBill(bill) {
   const { settings, device } = app.get();
-  const withKot = kot ?? device.kotWithBill;
-  if (device.printer === 'rawbt') {
-    rawbt(escposBill(bill, settings, device.paper) + (withKot ? escposKot(bill, device.paper) : ''));
-  } else {
-    browserPrint(receiptHtml(bill, settings) + (withKot ? kotHtml(bill) : ''), device.paper);
-  }
-}
-
-export function printKot(bill) {
-  const { device } = app.get();
-  if (device.printer === 'rawbt') rawbt(escposKot(bill, device.paper));
-  else browserPrint(kotHtml(bill), device.paper);
+  if (device.printer === 'rawbt') rawbt(escposBill(bill, settings, device.paper));
+  else browserPrint(receiptHtml(bill, settings), device.paper);
 }
 
 export function sendWhatsApp(bill, phone) {
@@ -55,8 +45,7 @@ export function sendWhatsApp(bill, phone) {
 
 export function testPrint() {
   const now = new Date().toISOString();
-  printBill(
-    {
+  printBill({
       device: app.get().device.code,
       seq: 0,
       token: 0,
@@ -72,7 +61,5 @@ export function testPrint() {
       tax: 0,
       total: 360,
       pay_mode: 'C',
-    },
-    { kot: false },
-  );
+  });
 }

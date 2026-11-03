@@ -50,7 +50,7 @@ export function Menu() {
             <Icon name="refresh" />
           </button>
           {admin && (
-            <button class="btn btn-primary btn-sm" disabled={!categories.length} onClick={() => setEditItem({ category_id: activeCat, diet: 'n', available: true, price: '', parcel_extra: 0, variants: [] })}>
+            <button class="btn btn-primary btn-sm" disabled={!categories.length} onClick={() => setEditItem({ category_id: activeCat, diet: 'n', available: true, price: '', variants: [] })}>
               <Icon name="plus" size={16} /> Add item
             </button>
           )}
@@ -107,7 +107,6 @@ export function Menu() {
                   <strong>{it.name}</strong>
                   <span class="muted">
                     {it.variants?.length ? it.variants.map((v) => `${v.n} ${money(v.p)}`).join(' · ') : money(it.price)}
-                    {num(it.parcel_extra) > 0 && ` · parcel +${money(it.parcel_extra)}`}
                   </span>
                 </div>
                 <label class="stock">
@@ -158,7 +157,6 @@ function ItemForm({ item, categories, onClose }) {
           price: variants.length ? variants[0].p : num(f.price),
           variants,
           diet: f.diet,
-          parcel_extra: num(f.parcel_extra),
           available: f.available !== false,
           sort: num(f.sort),
         },
@@ -242,9 +240,6 @@ function ItemForm({ item, categories, onClose }) {
         </div>
 
         <div class="form-row">
-          <Field label="Parcel extra per unit (₹)" hint="Added only on parcel / delivery orders, e.g. clay pot.">
-            <input inputMode="decimal" value={f.parcel_extra} onInput={(e) => set({ parcel_extra: e.currentTarget.value.replace(/[^\d.]/g, '') })} />
-          </Field>
           <Field label="Position" hint="Lower numbers show first.">
             <input inputMode="numeric" value={f.sort} onInput={(e) => set({ sort: e.currentTarget.value.replace(/[^\d]/g, '') })} />
           </Field>

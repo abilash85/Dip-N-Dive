@@ -7,7 +7,7 @@ import {
   totals, unitPrice, holdCart, resumeHeld, dropHeld,
 } from '../lib/cart.js';
 import { createBill, peekToken } from '../lib/bills.js';
-import { printBill, printKot, sendWhatsApp } from '../lib/print.js';
+import { printBill, sendWhatsApp } from '../lib/print.js';
 import { money, billNo, num, time, PAY_MODES, ORDER_TYPES } from '../lib/format.js';
 import { Icon, Diet } from '../components/Icon.jsx';
 import { Modal, Segmented, Empty } from '../components/ui.jsx';
@@ -505,7 +505,6 @@ function Checkout({ t, onClose }) {
   const settings = useStore(app, (s) => s.settings);
   const [mode, setMode] = useState(() => load('dnd.lastPay', 'C'));
   const [received, setReceived] = useState('');
-  const [bill, setBill] = useState(null);
   const [phone, setPhone] = useState(c.phone || '');
   const [customer, setCustomer] = useState(c.customer || '');
   const saving = useRef(false);
@@ -520,19 +519,18 @@ function Checkout({ t, onClose }) {
     const order = { ...cart.get(), phone, customer };
     let b;
     try {
-      b = createBill(order, t, mode, { _received: mode === 'C' ? num(received) : 0 });
+      b = createBill(order, t, mode);
     } catch (e) {
       saving.current = false;
       alert(e.message);
       return;
     }
     clearCart();
-    setBill(b);
+    // Print / WhatsApp must run inside the tap. Then straight back to a new order.
     if (action === 'print') printBill(b);
     if (action === 'whatsapp') sendWhatsApp(b, phone);
+    onClose(true);
   };
-
-  if (bill) return <Done bill={bill} phone={phone} setPhone={setPhone} onClose={() => onClose(true)} />;
 
   return (
     <Modal title="Payment" onClose={() => onClose(false)} class="checkout">
@@ -646,59 +644,5 @@ function UpiBox({ amount, settings }) {
         <p class="upi-id">{upi}</p>
       </div>
     </div>
-  );
-}
-
-function Done({ bill, phone, setPhone, onClose }) {
-  const settings = useStore(app, (s) => s.settings);
-  const received = bill._received || 0;
-  return (
-    <Modal onClose={onClose} class="done">
-      <div class="done-head">
-        <div class="done-check">
-          <Icon name="check" size={26} stroke={2.6} />
-        </div>
-        <div>
-          <p class="muted">Bill {billNo(bill)} saved · {PAY_MODES[bill.pay_mode]}</p>
-          <p class="done-total">{money(bill.total)}</p>
-        </div>
-        <div class="done-token">
-          <span>Token</span>
-          <strong>{bill.token}</strong>
-        </div>
-      </div>
-      {received > bill.total && (
-        <div class="change show">
-          <span>Return change</span>
-          <strong>{money(received - bill.total)}</strong>
-        </div>
-      )}
-      <div class="done-grid">
-        <button class="btn btn-lg" onClick={() => printBill(bill, { kot: false })}>
-          <Icon name="print" /> Print bill
-        </button>
-        <button class="btn btn-lg" onClick={() => printKot(bill)}>
-          <Icon name="kot" /> Kitchen ticket
-        </button>
-      </div>
-      <div class="wa-row">
-        <div class="phone-input">
-          <span>+{settings.country_code || '91'}</span>
-          <input
-            type="tel"
-            inputMode="tel"
-            placeholder="Customer mobile"
-            value={phone}
-            onInput={(e) => setPhone(e.currentTarget.value.replace(/[^\d]/g, ''))}
-          />
-        </div>
-        <button class="btn btn-wa btn-lg" onClick={() => sendWhatsApp(bill, phone)}>
-          <Icon name="chat" /> WhatsApp
-        </button>
-      </div>
-      <button class="btn btn-primary btn-lg btn-block" onClick={onClose} data-autofocus>
-        New order
-      </button>
-    </Modal>
   );
 }

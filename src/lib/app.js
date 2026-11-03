@@ -22,7 +22,6 @@ export const DEFAULT_DEVICE = {
   code: 'A', // bill number prefix, unique per device
   paper: '58', // 58 | 80 mm
   printer: 'browser', // browser | rawbt
-  kotWithBill: false, // print a kitchen ticket after the bill
   theme: 'dark',
 };
 
@@ -93,7 +92,6 @@ export async function loadMenu() {
   ]);
   for (const it of items) {
     it.price = Number(it.price);
-    it.parcel_extra = Number(it.parcel_extra);
   }
   save('dnd.menu', { categories, items });
   app.set({ categories, items });

@@ -3,7 +3,7 @@ import { app, isAdmin, toast } from '../lib/app.js';
 import { useStore } from '../lib/store.js';
 import { billsForDay, setVoided } from '../lib/bills.js';
 import { errorText } from '../lib/api.js';
-import { printBill, printKot, sendWhatsApp } from '../lib/print.js';
+import { printBill, sendWhatsApp } from '../lib/print.js';
 import { receiptHtml } from '../lib/receipt.js';
 import { money, billNo, time, date, dayKey, addDays, ORDER_TYPES, PAY_MODES } from '../lib/format.js';
 import { Icon } from '../components/Icon.jsx';
@@ -191,11 +191,8 @@ function BillDetail({ bill, onClose, onChanged }) {
       <div class="paper-preview" dangerouslySetInnerHTML={{ __html: receiptHtml(bill, settings) }} />
       <div class="detail-actions">
         <div class="done-grid">
-          <button class="btn" onClick={() => printBill(bill, { kot: false })}>
+          <button class="btn" onClick={() => printBill(bill)}>
             <Icon name="print" /> Reprint
-          </button>
-          <button class="btn" onClick={() => printKot(bill)}>
-            <Icon name="kot" /> Kitchen ticket
           </button>
         </div>
         <div class="wa-row">

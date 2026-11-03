@@ -90,13 +90,6 @@ function DeviceSettings() {
       <Field label="Paper width">
         <Segmented value={device.paper} onChange={(paper) => setDevice({ paper })} options={[['58', '58 mm (2 inch)'], ['80', '80 mm (3 inch)']]} />
       </Field>
-      <div class="set-toggle">
-        <div>
-          <strong>Print kitchen ticket with every bill</strong>
-          <p class="muted">Adds a price-free ticket with the token number for the kitchen.</p>
-        </div>
-        <Toggle checked={device.kotWithBill} onChange={(kotWithBill) => setDevice({ kotWithBill })} label="Kitchen ticket with bill" />
-      </div>
       <Field label="Screen">
         <Segmented value={device.theme} onChange={(theme) => setDevice({ theme })} options={[['dark', 'Dark'], ['light', 'Light (bright places)']]} />
       </Field>

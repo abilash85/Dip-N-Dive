@@ -1451,57 +1451,9 @@ button.tile:active:not(:disabled) {
   word-break: break-all;
 }
 
-/* done */
-.done-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-}
-
-.done-check {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--green);
-  color: #fff;
-  flex: none;
-}
-
-.done-total {
-  font: 700 34px/1.05 var(--cond);
-}
-
-.done-token {
-  margin-left: auto;
-  text-align: center;
-  border: 2px solid var(--gold);
-  border-radius: 10px;
-  padding: 6px 14px;
-}
-
-.done-token span {
-  display: block;
-  font: 600 12px/1 var(--cond);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--muted);
-}
-
-.done-token strong {
-  font: 700 38px/1 var(--cond);
-  color: var(--gold-text);
-}
-
-.done .change {
-  margin-bottom: 14px;
-}
-
 .done-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -2697,16 +2649,6 @@ button.tile:active:not(:disabled) {
 .rc-total {
   font-size: 16px;
   font-weight: 700;
-}
-
-.kot .rc-items td {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.kot .rc-items .q {
-  text-align: left;
-  width: 34px;
 }
 
 @media print {

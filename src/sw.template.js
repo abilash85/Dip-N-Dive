@@ -1,6 +1,14 @@
 /* Dip'N'Dive POS service worker — generated at build time. */
 const CACHE = 'dnd-__VERSION__';
-const PRECACHE = ['/', '/logo.jpg', '/manifest.webmanifest'].concat(__ASSETS__);
+const PRECACHE = [
+  '/',
+  '/logo.jpg',
+  '/manifest.webmanifest',
+  '/favicon.ico',
+  '/icons/favicon.png',
+  '/icons/icon-192.png',
+  '/icons/apple-touch-icon.png',
+].concat(__ASSETS__);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

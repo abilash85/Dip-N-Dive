@@ -20,7 +20,6 @@ const P = {
   left: 'M15 18l-6-6 6-6',
   right: 'M9 18l6-6-6-6',
   edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
-  kot: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h2M8 17h6',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   download: 'M12 3v12M7 10l5 5 5-5M4 21h16',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',

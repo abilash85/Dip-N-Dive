@@ -3,10 +3,10 @@
 Billing counter app for **Dip'N'Dive, Hosur**. It runs in the browser on a laptop, tablet or a cheap Android phone, can be installed to the home screen, and keeps billing when the internet drops.
 
 - **Fast billing.** Tap items or type to search. Steamed/Fried and Quarter/Half/Full sizes are one tap each. Add-ons like cheese slice are chips on the order line.
-- **Token numbers** on every bill for the self-service counter, plus a kitchen ticket (KOT) with no prices.
+- **Token numbers** on every bill for the self-service counter.
 - **Print**: browser print for USB/Wi-Fi printers, or **RawBT** for Bluetooth thermal printers on Android. 58 mm and 80 mm paper.
 - **WhatsApp bill** through click-to-chat (`wa.me`). No API key, no cost.
-- **Parcel charges**: ₹10 per parcel order, plus ₹50 per paanai pot. Both can be changed.
+- **Parcel charge**: one flat charge per parcel / delivery order (₹10 by default), however many items it has. Change it in Settings.
 - **Cash change calculator**, and a **UPI QR** with the amount already filled in.
 - **Hold orders**, discounts in ₹ or %, optional tax.
 - **Bills history**: reprint, resend on WhatsApp, cancel (admin only).
@@ -67,7 +67,13 @@ Open **Settings → This device** on each phone, tablet or laptop:
 - **Paper width**: 58 mm (2 inch) or 80 mm (3 inch).
 - Tap **Print a test bill** to check alignment.
 
-To install it like an app: in Chrome, open the menu and choose **Add to Home screen** (or **Install app**).
+To install it like an app (PWA) with the Dip'N'Dive logo as its icon:
+
+- **Android / Chrome**: open the site, then menu → **Install app** (or **Add to Home screen**).
+- **iPhone / iPad**: open it in Safari, tap **Share → Add to Home Screen**.
+- **Windows / Mac (Chrome or Edge)**: click the install icon in the address bar.
+
+It opens full screen without browser bars and keeps working offline.
 
 ## 4. Shop settings (admin)
 
