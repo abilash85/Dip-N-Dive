@@ -166,7 +166,14 @@ alter table public.bills add column if not exists device_uid text;
 -- so a device's upload queue can never get stuck.
 create or replace function public.bills_free_seq() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  reset_at timestamptz;
 begin
+  -- After "clear all bills" (settings.bills_reset_at), older unsent bills are ignored.
+  select (data ->> 'bills_reset_at')::timestamptz into reset_at from settings where id = 1;
+  if reset_at is not null and new.created_at < reset_at then
+    return null;
+  end if;
   perform pg_advisory_xact_lock(7303, hashtext(new.device));
   if exists (select 1 from bills where device = new.device and seq = new.seq and id <> new.id) then
     select coalesce(max(seq), 0) + 1 into new.seq from bills where device = new.device;

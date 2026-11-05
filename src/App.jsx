@@ -3,7 +3,7 @@ import { app, loadUser, refreshAll, toast } from './lib/app.js';
 import { go, installBack, useBackLayer } from './lib/back.js';
 import { configured, signOut, errorText } from './lib/api.js';
 import { useStore } from './lib/store.js';
-import { startSyncLoop, syncCounters, dailyMaintenance, syncNow } from './lib/bills.js';
+import { startSyncLoop, syncCounters, dailyMaintenance, syncNow, applyBillsReset } from './lib/bills.js';
 import { Icon } from './components/Icon.jsx';
 import { Login, NotConfigured, Pending } from './screens/Login.jsx';
 import { Pos } from './screens/Pos.jsx';
@@ -27,6 +27,7 @@ async function start() {
   startSyncLoop();
   const ok = await refreshAll();
   if (!ok && !app.get().items.length) toast('Could not load the menu. Check your connection.', 'error');
+  applyBillsReset();
   syncCounters().catch(() => {});
   dailyMaintenance();
 }
@@ -38,7 +39,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !started) return;
   if (Date.now() - lastRefresh < 2 * 60_000) return;
   lastRefresh = Date.now();
-  refreshAll();
+  refreshAll().then(() => {
+    applyBillsReset();
+    syncCounters().catch(() => {});
+  });
 });
 
 export function App() {

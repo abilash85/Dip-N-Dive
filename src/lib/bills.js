@@ -45,7 +45,31 @@ export function peekToken() {
  * Bring the local counters up to what the server has seen for this device,
  * so a reinstalled app or cleared browser never re-uses bill numbers.
  */
+/**
+ * When an admin clears all bills, the server records the time (settings.bills_reset_at).
+ * Each device then drops its copies of older bills and starts numbering again at 1.
+ */
+export function applyBillsReset() {
+  const at = app.get().settings?.bills_reset_at;
+  if (!at || load('dnd.resetSeen') === at) return;
+  const since = new Date(at).getTime();
+  const after = (b) => new Date(b.created_at).getTime() >= since;
+  save(OUTBOX, load(OUTBOX, []).filter(after));
+  save(RECENT, load(RECENT, []).filter(after));
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('dnd.counter.')) localStorage.removeItem(k);
+    }
+  } catch {
+    /* storage unavailable: nothing to reset */
+  }
+  save('dnd.resetSeen', at);
+  app.set({ pending: load(OUTBOX, []).length, syncError: '', counterRev: (app.get().counterRev || 0) + 1 });
+}
+
 export async function syncCounters() {
+  applyBillsReset();
   const code = encodeURIComponent(app.get().device.code);
   const from = dayStart(dayKey()).toISOString();
   const uid = encodeURIComponent(deviceUid());
