@@ -6,7 +6,7 @@ import { useStore } from '../lib/store.js';
 import { load, save } from '../lib/local.js';
 import {
   cart, held, addItem, setQty, toggleAddon, setOrderType, setDiscount, clearCart,
-  totals, unitPrice, holdCart, resumeHeld, dropHeld,
+  totals, unitPrice, lineFee, holdCart, resumeHeld, dropHeld,
 } from '../lib/cart.js';
 import { createBill, peekToken } from '../lib/bills.js';
 import { printBill, sendWhatsApp } from '../lib/print.js';
@@ -485,7 +485,7 @@ function CartPanel({ t, onCharge, onClose }) {
           </div>
         )}
         {c.lines.map((l) => (
-          <CartLine key={l.key} line={l} addons={addonsByCat.get(l.c) || []} diet={dietById.get(l.i)} fresh={c.last === l.key} />
+          <CartLine key={l.key} line={l} addons={addonsByCat.get(l.c) || []} diet={dietById.get(l.i)} fresh={c.last === l.key} delivery={c.type === 'H'} />
         ))}
       </div>
 
@@ -497,7 +497,7 @@ function CartPanel({ t, onCharge, onClose }) {
           </div>
           {t.charges > 0 && (
             <div>
-              <dt>{c.type === 'H' ? 'Packing & delivery' : 'Parcel charges'}</dt>
+              <dt>{c.type === 'H' ? 'Delivery charges' : 'Parcel charges'}</dt>
               <dd>{money(t.charges)}</dd>
             </div>
           )}
@@ -530,7 +530,7 @@ function Rolling({ value }) {
   return <strong>{money(Math.round(v))}</strong>;
 }
 
-function CartLine({ line, addons, diet, fresh }) {
+function CartLine({ line, addons, diet, fresh, delivery }) {
   const unit = unitPrice(line);
   const [leaving, setLeaving] = useState(false);
   const qty = (q) => {
@@ -551,6 +551,7 @@ function CartLine({ line, addons, diet, fresh }) {
         </div>
         <div class="line-sub">
           <span class="line-each">{money(unit)}</span>
+          {delivery && lineFee(line) > 0 && <span class="line-fee">+{money(lineFee(line))} delivery</span>}
           {addons.map((a) => {
             const on = line.addons.some((x) => x.n === a.n);
             return (

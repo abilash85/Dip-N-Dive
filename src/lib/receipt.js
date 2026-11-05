@@ -15,7 +15,7 @@ export function roundOff(b) {
 }
 
 function chargesLabel(b) {
-  return b.order_type === 'H' ? 'Packing & delivery' : 'Parcel charges';
+  return b.order_type === 'H' ? 'Delivery charges' : 'Parcel charges';
 }
 
 // ---------------------------------------------------------------- HTML

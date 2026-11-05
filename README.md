@@ -8,7 +8,8 @@ Billing counter app for **Dip'N'Dive, Hosur**. It runs in the browser on a lapto
 - **Token numbers** on every bill for the self-service counter.
 - **Print**: browser print for USB/Wi-Fi printers, or **RawBT** for Bluetooth thermal printers on Android. 58 mm and 80 mm paper.
 - **WhatsApp bill** through click-to-chat (`wa.me`). No API key, no cost.
-- **Parcel charge**: one flat charge per parcel / delivery order (₹10 by default), however many items it has. Change it in Settings.
+- **Parcel charge**: one flat charge per Parcel order (₹10 by default), however many items it has. Change it in Settings.
+- **Delivery charge**: on Delivery orders every item adds its own charge for each one sold: ₹10 by default, ₹50 for Paanai Chicken. Set it per item in **Menu → edit item → Delivery charge**; new items start with their category's usual amount.
 - **Cash change calculator**, and a **UPI QR** with the amount already filled in.
 - **Hold orders**, discounts in ₹ or %, optional tax.
 - **Bills history**: reprint, resend on WhatsApp, cancel (admin only).
@@ -116,7 +117,7 @@ supabase/schema.sql      tables, row-level security, roles, reports, pruning
 supabase/seed_menu.sql   the full menu from the menu cards
 src/lib/api.js           tiny Supabase client (auth + REST)
 src/lib/bills.js         bill numbering, offline outbox, sync
-src/lib/cart.js          order maths: add-ons, parcel charges, discount, tax, round-off
+src/lib/cart.js          order maths: add-ons, parcel / delivery charges, discount, tax, round-off
 src/lib/receipt.js       receipt as HTML, ESC/POS (RawBT) and WhatsApp text
 src/screens/*            Billing, Bills, Reports, Menu, Settings
 src/sw.template.js       offline service worker (generated into dist/sw.js)

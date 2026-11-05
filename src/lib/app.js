@@ -88,6 +88,7 @@ export async function loadMenu() {
   ]);
   for (const it of items) {
     it.price = Number(it.price);
+    it.delivery_fee = it.delivery_fee == null ? 10 : Number(it.delivery_fee);
   }
   save('dnd.menu', { categories, items });
   app.set({ categories, items });

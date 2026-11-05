@@ -1086,6 +1086,12 @@ button.tile:active:not(:disabled) {
   margin: 5px 0 0 20px;
 }
 
+.line-fee {
+  font-size: 12.5px;
+  color: var(--gold-text);
+  font-variant-numeric: tabular-nums;
+}
+
 .line-each {
   font-size: 13px;
   color: var(--muted);

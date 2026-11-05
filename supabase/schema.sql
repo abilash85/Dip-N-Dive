@@ -85,11 +85,20 @@ create table if not exists public.items (
   price        numeric(10, 2) not null default 0,
   variants     jsonb,                              -- [{"n":"Steamed","p":60},{"n":"Fried","p":70}]
   diet         char(1) not null default 'n' check (diet in ('v', 'e', 'n')),
-  parcel_extra numeric(10, 2) not null default 0,  -- per unit, added on parcel/delivery
+  delivery_fee numeric(10, 2) not null default 10, -- per unit, added on Delivery orders (Paanai 50)
   available    boolean not null default true,
   sort         int not null default 0
 );
 create index if not exists items_category_idx on public.items (category_id);
+-- Older installs called this column parcel_extra.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'items' and column_name = 'parcel_extra')
+     and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'items' and column_name = 'delivery_fee') then
+    alter table public.items rename column parcel_extra to delivery_fee;
+    alter table public.items alter column delivery_fee set default 10;
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------------
 --  Shop settings (one row)
@@ -461,20 +470,20 @@ begin
       price        = coalesce((p ->> 'price')::numeric, 0),
       variants     = case when jsonb_typeof(p -> 'variants') = 'array' and jsonb_array_length(p -> 'variants') > 0 then p -> 'variants' end,
       diet         = coalesce(p ->> 'diet', 'n'),
-      parcel_extra = coalesce((p ->> 'parcel_extra')::numeric, 0),
+      delivery_fee = coalesce((p ->> 'delivery_fee')::numeric, delivery_fee),
       available    = coalesce((p ->> 'available')::boolean, true),
       sort         = coalesce((p ->> 'sort')::int, 0)
     where id = (p ->> 'id')::int
     returning * into r;
   else
-    insert into items (category_id, name, price, variants, diet, parcel_extra, available, sort)
+    insert into items (category_id, name, price, variants, diet, delivery_fee, available, sort)
     values (
       (p ->> 'category_id')::int,
       p ->> 'name',
       coalesce((p ->> 'price')::numeric, 0),
       case when jsonb_typeof(p -> 'variants') = 'array' and jsonb_array_length(p -> 'variants') > 0 then p -> 'variants' end,
       coalesce(p ->> 'diet', 'n'),
-      coalesce((p ->> 'parcel_extra')::numeric, 0),
+      coalesce((p ->> 'delivery_fee')::numeric, 10),
       coalesce((p ->> 'available')::boolean, true),
       coalesce((p ->> 'sort')::int, 0)
     )

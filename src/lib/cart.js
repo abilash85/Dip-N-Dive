@@ -42,6 +42,7 @@ export function addItem(item, variant) {
         base: variant ? num(variant.p) : num(item.price),
         addons: [], // [{ n, p }]
         q: 1,
+        df: deliveryFee(item), // delivery charge per unit, on Delivery orders
       },
     ],
   });
@@ -74,6 +75,10 @@ export const setOrderType = (type) => cart.set({ type });
 export const setDiscount = (discount) => cart.set({ discount });
 export const clearCart = () => cart.set({ ...empty(), last: null });
 
+/** Delivery charge for one unit of an item: ₹10 unless the item says otherwise. */
+export const deliveryFee = (item) => (item?.delivery_fee == null || item.delivery_fee === '' ? 10 : num(item.delivery_fee));
+export const lineFee = (l) => (l.df == null ? 10 : num(l.df));
+
 export const lineName = (l) => (l.variant ? `${l.name} (${l.variant})` : l.name);
 export const unitPrice = (l) => l.base + l.addons.reduce((s, a) => s + num(a.p), 0);
 
@@ -82,10 +87,15 @@ export function totals(state, settings) {
   const subtotal = round2(lines.reduce((s, l) => s + l.q * unitPrice(l), 0));
   const count = lines.reduce((s, l) => s + l.q, 0);
   let charges = 0;
-  if (lines.length && type !== 'D') {
-    // One parcel charge per order, however many items are in it.
+  if (lines.length && type === 'P') {
+    // Parcel: one charge per order, however many items are in it.
     charges += num(settings.parcel_charge);
-    if (type === 'H') charges += num(settings.delivery_charge);
+  }
+  if (lines.length && type === 'H') {
+    // Delivery: each item's delivery charge for every unit (₹10, Paanai ₹50…),
+    // plus an optional fixed amount per delivery order (usually 0).
+    charges += lines.reduce((s, l) => s + l.q * lineFee(l), 0);
+    charges += num(settings.delivery_charge);
   }
   let disc = 0;
   if (discount && num(discount.value) > 0) {

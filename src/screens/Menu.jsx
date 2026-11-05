@@ -4,6 +4,7 @@ import { useStore } from '../lib/store.js';
 import { rest, rpc, errorText } from '../lib/api.js';
 import { save } from '../lib/local.js';
 import { money, num } from '../lib/format.js';
+import { deliveryFee } from '../lib/cart.js';
 import { Icon, Diet } from '../components/Icon.jsx';
 import { Modal, Field, Toggle, Segmented, Empty } from '../components/ui.jsx';
 
@@ -50,7 +51,7 @@ export function Menu() {
             <Icon name="refresh" />
           </button>
           {admin && (
-            <button class="btn btn-primary btn-sm" disabled={!categories.length} onClick={() => setEditItem({ category_id: activeCat, diet: 'n', available: true, price: '', variants: [] })}>
+            <button class="btn btn-primary btn-sm" disabled={!categories.length} onClick={() => setEditItem({ category_id: activeCat, diet: 'n', available: true, price: '', variants: [], delivery_fee: typicalFee(items, activeCat) })}>
               <Icon name="plus" size={16} /> Add item
             </button>
           )}
@@ -107,6 +108,7 @@ export function Menu() {
                   <strong>{it.name}</strong>
                   <span class="muted">
                     {it.variants?.length ? it.variants.map((v) => `${v.n} ${money(v.p)}`).join(' · ') : money(it.price)}
+                    {` · delivery ${deliveryFee(it) ? money(deliveryFee(it)) : 'free'}`}
                   </span>
                 </div>
                 <label class="stock">
@@ -130,9 +132,22 @@ export function Menu() {
   );
 }
 
+/** The delivery charge most items in a category use (₹10 if none yet), to prefill new items. */
+function typicalFee(items, catId) {
+  const counts = new Map();
+  for (const it of items) if (it.category_id === catId) counts.set(deliveryFee(it), (counts.get(deliveryFee(it)) || 0) + 1);
+  let best = 10;
+  let n = 0;
+  for (const [fee, c] of counts) if (c > n) [best, n] = [fee, c];
+  return best;
+}
+
 function ItemForm({ item, categories, onClose }) {
+  const items = useStore(app, (s) => s.items);
+  const [feeTouched, setFeeTouched] = useState(false);
   const [f, setF] = useState({
     ...item,
+    delivery_fee: deliveryFee(item),
     price: item.price ?? '',
     variants: (item.variants || []).map((v) => ({ ...v })),
     sort: item.sort ?? 0,
@@ -157,6 +172,7 @@ function ItemForm({ item, categories, onClose }) {
           price: variants.length ? variants[0].p : num(f.price),
           variants,
           diet: f.diet,
+          delivery_fee: num(f.delivery_fee),
           available: f.available !== false,
           sort: num(f.sort),
         },
@@ -192,7 +208,14 @@ function ItemForm({ item, categories, onClose }) {
         </Field>
         <div class="form-row">
           <Field label="Category">
-            <select value={f.category_id} onChange={(e) => set({ category_id: Number(e.currentTarget.value) })}>
+            <select
+              value={f.category_id}
+              onChange={(e) => {
+                const id = Number(e.currentTarget.value);
+                // A new item follows its category's usual delivery charge until you type one.
+                set({ category_id: id, ...(!f.id && !feeTouched ? { delivery_fee: typicalFee(items, id) } : {}) });
+              }}
+            >
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -240,6 +263,16 @@ function ItemForm({ item, categories, onClose }) {
         </div>
 
         <div class="form-row">
+          <Field label="Delivery charge (₹ per item)" hint="Added for each one sold on Delivery orders. Usually ₹10; Paanai ₹50; 0 for none.">
+            <input
+              inputMode="decimal"
+              value={f.delivery_fee}
+              onInput={(e) => {
+                setFeeTouched(true);
+                set({ delivery_fee: e.currentTarget.value.replace(/[^\d.]/g, '') });
+              }}
+            />
+          </Field>
           <Field label="Position" hint="Lower numbers show first.">
             <input inputMode="numeric" value={f.sort} onInput={(e) => set({ sort: e.currentTarget.value.replace(/[^\d]/g, '') })} />
           </Field>
