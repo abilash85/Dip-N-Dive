@@ -2,7 +2,7 @@ import { app, setDevice, toast } from './app.js';
 import { load, save, uuid } from './local.js';
 import { rest, rpc, getSession, errorText } from './api.js';
 import { lineName, unitPrice } from './cart.js';
-import { dayKey, dayStart, addDays } from './format.js';
+import { dayKey, dayStart, addDays, num } from './format.js';
 
 const OUTBOX = 'dnd.outbox';
 const RECENT = 'dnd.recent';
@@ -42,10 +42,6 @@ export function peekToken() {
 }
 
 /**
- * Bring the local counters up to what the server has seen for this device,
- * so a reinstalled app or cleared browser never re-uses bill numbers.
- */
-/**
  * When an admin clears all bills, the server records the time (settings.bills_reset_at).
  * Each device then drops its copies of older bills and starts numbering again at 1.
  */
@@ -64,10 +60,23 @@ export function applyBillsReset() {
   } catch {
     /* storage unavailable: nothing to reset */
   }
+  // Bills this device already made after the clear (e.g. while offline) keep
+  // their numbers; carry on from the newest of them instead of from 1.
+  const today = dayKey();
+  const mine = [...load(OUTBOX, []), ...load(RECENT, [])].filter((b) => b.device === app.get().device.code);
+  if (mine.length) {
+    const seq = Math.max(...mine.map((b) => num(b.seq)));
+    const token = Math.max(0, ...mine.filter((b) => dayKey(b.created_at) === today).map((b) => num(b.token)));
+    save(counterKey(), { seq, token, day: today });
+  }
   save('dnd.resetSeen', at);
   app.set({ pending: load(OUTBOX, []).length, syncError: '', counterRev: (app.get().counterRev || 0) + 1 });
 }
 
+/**
+ * Bring the local counters up to what the server has seen for this device,
+ * so a reinstalled app or cleared browser never re-uses bill numbers.
+ */
 export async function syncCounters() {
   applyBillsReset();
   const code = encodeURIComponent(app.get().device.code);

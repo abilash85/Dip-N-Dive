@@ -107,10 +107,12 @@ end $$;
 --  Shop settings (one row)
 -- ---------------------------------------------------------------------
 create table if not exists public.settings (
-  id         int primary key default 1 check (id = 1),
-  data       jsonb not null default '{}'::jsonb,
-  updated_at timestamptz not null default now()
+  id             int primary key default 1 check (id = 1),
+  data           jsonb not null default '{}'::jsonb,
+  updated_at     timestamptz not null default now(),
+  bills_reset_at timestamptz   -- set when all bills are cleared; kept out of "data" so saving settings can't wipe it
 );
+alter table public.settings add column if not exists bills_reset_at timestamptz;
 
 insert into public.settings (id, data) values (1, jsonb_build_object(
   'name',            'Dip''N''Dive',
@@ -170,7 +172,7 @@ declare
   reset_at timestamptz;
 begin
   -- After "clear all bills" (settings.bills_reset_at), older unsent bills are ignored.
-  select (data ->> 'bills_reset_at')::timestamptz into reset_at from settings where id = 1;
+  select s.bills_reset_at into reset_at from settings s where s.id = 1;
   if reset_at is not null and new.created_at < reset_at then
     return null;
   end if;

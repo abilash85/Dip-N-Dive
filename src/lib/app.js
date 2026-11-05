@@ -94,18 +94,28 @@ export async function loadMenu() {
   app.set({ categories, items });
 }
 
+// bills_reset_at lives in its own column (set when all bills are cleared), so
+// saving shop settings can never wipe it.
 export async function loadSettings() {
-  const rows = await rest('settings?select=data&id=eq.1');
-  const settings = { ...DEFAULT_SETTINGS, ...(rows?.[0]?.data || {}) };
+  const rows = await rest('settings?select=data,bills_reset_at&id=eq.1');
+  const row = rows?.[0] || {};
+  const settings = { ...DEFAULT_SETTINGS, ...(row.data || {}), bills_reset_at: row.bills_reset_at || null };
   save('dnd.settings', settings);
   app.set({ settings });
 }
 
 export async function saveSettings(patch) {
-  const data = { ...app.get().settings, ...patch };
+  // Merge into the latest copy on the server, so fields this screen does not
+  // know about (or another admin just changed) are kept.
+  const rows = await rest('settings?select=data,bills_reset_at&id=eq.1');
+  const row = rows?.[0] || {};
+  const { bills_reset_at: _ignored, ...changes } = patch;
+  const data = { ...(row.data || {}), ...changes };
+  delete data.bills_reset_at;
   await rest('settings?id=eq.1', { method: 'PATCH', body: { data, updated_at: new Date().toISOString() } });
-  save('dnd.settings', data);
-  app.set({ settings: data });
+  const settings = { ...DEFAULT_SETTINGS, ...data, bills_reset_at: row.bills_reset_at || null };
+  save('dnd.settings', settings);
+  app.set({ settings });
 }
 
 /** Refresh everything quietly; billing keeps working from cache if this fails. */
