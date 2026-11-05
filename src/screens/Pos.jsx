@@ -485,7 +485,7 @@ function CartPanel({ t, onCharge, onClose }) {
           </div>
         )}
         {c.lines.map((l) => (
-          <CartLine key={l.key} line={l} addons={addonsByCat.get(l.c) || []} diet={dietById.get(l.i)} fresh={c.last === l.key} delivery={c.type === 'H'} />
+          <CartLine key={l.key} line={l} addons={addonsByCat.get(l.c) || []} diet={dietById.get(l.i)} fresh={c.last === l.key} feeLabel={c.type === 'H' ? 'delivery' : c.type === 'P' ? 'parcel' : ''} />
         ))}
       </div>
 
@@ -530,7 +530,7 @@ function Rolling({ value }) {
   return <strong>{money(Math.round(v))}</strong>;
 }
 
-function CartLine({ line, addons, diet, fresh, delivery }) {
+function CartLine({ line, addons, diet, fresh, feeLabel }) {
   const unit = unitPrice(line);
   const [leaving, setLeaving] = useState(false);
   const qty = (q) => {
@@ -551,7 +551,11 @@ function CartLine({ line, addons, diet, fresh, delivery }) {
         </div>
         <div class="line-sub">
           <span class="line-each">{money(unit)}</span>
-          {delivery && lineFee(line) > 0 && <span class="line-fee">+{money(lineFee(line))} delivery</span>}
+          {feeLabel && lineFee(line) > 0 && (
+            <span class="line-fee">
+              +{money(lineFee(line))} {feeLabel}
+            </span>
+          )}
           {addons.map((a) => {
             const on = line.addons.some((x) => x.n === a.n);
             return (

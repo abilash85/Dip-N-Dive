@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = {
   gstin: '',
   footer: 'Thank you! Visit again.',
   instagram: '@dipndivehosur',
-  parcel_charge: 10,
+  parcel_charge: 0,
   delivery_charge: 0,
   tax_rate: 0,
   upi_id: '',

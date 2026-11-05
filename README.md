@@ -8,8 +8,7 @@ Billing counter app for **Dip'N'Dive, Hosur**. It runs in the browser on a lapto
 - **Token numbers** on every bill for the self-service counter.
 - **Print**: browser print for USB/Wi-Fi printers, or **RawBT** for Bluetooth thermal printers on Android. 58 mm and 80 mm paper.
 - **WhatsApp bill** through click-to-chat (`wa.me`). No API key, no cost.
-- **Parcel charge**: one flat charge per Parcel order (₹10 by default), however many items it has. Change it in Settings.
-- **Delivery charge**: on Delivery orders every item adds its own charge for each one sold: ₹10 by default, ₹50 for Paanai Chicken. Set it per item in **Menu → edit item → Delivery charge**; new items start with their category's usual amount.
+- **Parcel & delivery charges**: on Parcel and Delivery orders every item adds its own charge for each one sold: ₹10 by default, ₹50 for Paanai Chicken. Set it per item in **Menu → edit item → Parcel / delivery charge**; new items start with their category's usual amount. Settings has an optional fixed extra per parcel or delivery order (0 by default).
 - **Cash change calculator**, and a **UPI QR** with the amount already filled in.
 - **Hold orders**, discounts in ₹ or %, optional tax.
 - **Bills history**: reprint, resend on WhatsApp, cancel (admin only).

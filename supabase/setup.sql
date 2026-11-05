@@ -88,7 +88,7 @@ create table if not exists public.items (
   price        numeric(10, 2) not null default 0,
   variants     jsonb,                              -- [{"n":"Steamed","p":60},{"n":"Fried","p":70}]
   diet         char(1) not null default 'n' check (diet in ('v', 'e', 'n')),
-  delivery_fee numeric(10, 2) not null default 10, -- per unit, added on Delivery orders (Paanai 50)
+  delivery_fee numeric(10, 2) not null default 10, -- per unit, added on Parcel and Delivery orders (Paanai 50)
   available    boolean not null default true,
   sort         int not null default 0
 );
@@ -120,7 +120,7 @@ insert into public.settings (id, data) values (1, jsonb_build_object(
   'gstin',           '',
   'footer',          'Thank you! Visit again.',
   'instagram',       '@dipndivehosur',
-  'parcel_charge',   10,
+  'parcel_charge',   0,
   'delivery_charge', 0,
   'tax_rate',        0,
   'upi_id',          '',
@@ -555,7 +555,7 @@ insert into public.categories (id, name, sort, addons) overriding system value v
   (13, 'Ice Cream', 13, '[]'::jsonb),
   (14, 'Mojito', 14, '[]'::jsonb);
 
--- delivery_fee: charged per unit on Delivery orders (₹10; Paanai Chicken ₹50).
+-- delivery_fee: charged per unit on Parcel and Delivery orders (₹10; Paanai Chicken ₹50).
 insert into public.items (category_id, name, price, diet, delivery_fee, variants, sort) values
   (1, 'No Bun Burger', 200, 'n', 10, null, 1),
   (1, 'Korean No Bun Burger', 250, 'n', 10, null, 2),

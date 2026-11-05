@@ -21,7 +21,7 @@ insert into public.categories (id, name, sort, addons) overriding system value v
   (13, 'Ice Cream', 13, '[]'::jsonb),
   (14, 'Mojito', 14, '[]'::jsonb);
 
--- delivery_fee: charged per unit on Delivery orders (₹10; Paanai Chicken ₹50).
+-- delivery_fee: charged per unit on Parcel and Delivery orders (₹10; Paanai Chicken ₹50).
 insert into public.items (category_id, name, price, diet, delivery_fee, variants, sort) values
   (1, 'No Bun Burger', 200, 'n', 10, null, 1),
   (1, 'Korean No Bun Burger', 250, 'n', 10, null, 2),

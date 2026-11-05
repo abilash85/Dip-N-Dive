@@ -108,7 +108,7 @@ export function Menu() {
                   <strong>{it.name}</strong>
                   <span class="muted">
                     {it.variants?.length ? it.variants.map((v) => `${v.n} ${money(v.p)}`).join(' · ') : money(it.price)}
-                    {` · delivery ${deliveryFee(it) ? money(deliveryFee(it)) : 'free'}`}
+                    {` · parcel/delivery ${deliveryFee(it) ? `+${money(deliveryFee(it))}` : 'free'}`}
                   </span>
                 </div>
                 <label class="stock">
@@ -263,7 +263,7 @@ function ItemForm({ item, categories, onClose }) {
         </div>
 
         <div class="form-row">
-          <Field label="Delivery charge (₹ per item)" hint="Added for each one sold on Delivery orders. Usually ₹10; Paanai ₹50; 0 for none.">
+          <Field label="Parcel / delivery charge (₹ per item)" hint="Added for each one sold on Parcel and Delivery orders. Usually ₹10; Paanai ₹50; 0 for none.">
             <input
               inputMode="decimal"
               value={f.delivery_fee}
