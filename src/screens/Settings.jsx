@@ -98,6 +98,7 @@ function ShopSettings() {
         ...f,
         parcel_charge: Number(f.parcel_charge) || 0,
         delivery_charge: Number(f.delivery_charge) || 0,
+        delivery_min: Math.max(0, Number(f.delivery_min) || 0),
         tax_rate: Number(f.tax_rate) || 0,
         keep_days: Math.max(7, parseInt(f.keep_days, 10) || 7),
         country_code: String(f.country_code || '91').replace(/\D/g, '') || '91',
@@ -125,6 +126,9 @@ function ShopSettings() {
         <div class="form-grid">
           <Field label="Extra per parcel order (₹)" hint="Parcel and Delivery orders already add each item's own charge (₹10, Paanai ₹50; set per item under Menu). This is an optional fixed amount on top. Usually 0.">
             <input inputMode="decimal" value={f.parcel_charge} onInput={setNum('parcel_charge')} />
+          </Field>
+          <Field label="Minimum delivery charge (₹)" hint="Delivery orders are charged at least this much in total, even if the per-item charges add up to less. 0 for no minimum.">
+            <input inputMode="decimal" value={f.delivery_min ?? 50} onInput={setNum('delivery_min')} />
           </Field>
           <Field label="Extra per delivery order (₹)" hint="Optional fixed amount on top of the per-item charges. Usually 0.">
             <input inputMode="decimal" value={f.delivery_charge} onInput={setNum('delivery_charge')} />

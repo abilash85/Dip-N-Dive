@@ -497,7 +497,10 @@ function CartPanel({ t, onCharge, onClose }) {
           </div>
           {t.charges > 0 && (
             <div>
-              <dt>{c.type === 'H' ? 'Delivery charges' : 'Parcel charges'}</dt>
+              <dt>
+                {c.type === 'H' ? 'Delivery charges' : 'Parcel charges'}
+                {t.minApplied && <span class="muted"> · minimum</span>}
+              </dt>
               <dd>{money(t.charges)}</dd>
             </div>
           )}

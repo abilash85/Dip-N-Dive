@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   instagram: '@dipndivehosur',
   parcel_charge: 0,
   delivery_charge: 0,
+  delivery_min: 50, // minimum delivery charge per Delivery order
   tax_rate: 0,
   upi_id: '',
   country_code: '91',

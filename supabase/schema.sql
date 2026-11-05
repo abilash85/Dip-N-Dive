@@ -121,6 +121,7 @@ insert into public.settings (id, data) values (1, jsonb_build_object(
   'instagram',       '@dipndivehosur',
   'parcel_charge',   0,
   'delivery_charge', 0,
+  'delivery_min',    50,
   'tax_rate',        0,
   'upi_id',          '',
   'country_code',    '91',
